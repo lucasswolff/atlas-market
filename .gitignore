@@ -1,0 +1,131 @@
+# =========================================
+# Python
+# =========================================
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Pytest / coverage
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Type checkers / linters
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# =========================================
+# Environment Variables / Secrets
+# =========================================
+.env
+.env.*
+!.env.example
+
+# AWS credentials
+.aws/
+
+# Snowflake credentials
+snowflake_credentials.json
+
+# =========================================
+# Airflow
+# =========================================
+airflow/logs/
+airflow/airflow.db
+airflow/webserver_config.py
+airflow/standalone_admin_password.txt
+
+# Airflow local config
+airflow/*.pid
+airflow/*.cfg
+
+# =========================================
+# dbt
+# =========================================
+dbt_packages/
+target/
+logs/
+
+# dbt profiles
+profiles.yml
+
+# =========================================
+# Terraform
+# =========================================
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+
+# Terraform variable files
+*.tfvars
+*.tfvars.json
+
+# Crash logs
+crash.log
+
+# =========================================
+# Docker
+# =========================================
+docker-compose.override.yml
+
+# =========================================
+# IDE / Editors
+# =========================================
+.vscode/
+.idea/
+
+# MacOS
+.DS_Store
+
+# Windows
+Thumbs.db
+
+# =========================================
+# Local data / temp files
+# =========================================
+tmp/
+temp/
+.cache/
+
+# Downloaded raw datasets
+data/
+downloads/
+
+# =========================================
+# Logs
+# =========================================
+*.log
+
+# =========================================
+# Testing
+# =========================================
+.tox/
+.nox/
+
+# =========================================
+# Misc
+# =========================================
+*.swp
+*.swo
+notes.md
+
+
