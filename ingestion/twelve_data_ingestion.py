@@ -2,34 +2,28 @@
 
 import logging
 import os
-from datetime import date, timedelta
+from datetime import datetime, date, timedelta
 from pathlib import Path
 from dotenv import load_dotenv
 import argparse
+import pandas as pd
 from twelvedata import TDClient
 from twelvedata.exceptions import BadRequestError
 
 # fazer arquivo semelhante para commodities
 # refatorar para stocks e commodities usarem um arquivo de twelve data ingestion
     # faz sentido, ou puxar tudo com a mesma chamada?
-# parametro para fazer backfill de uma stock
-    # se nao tem o parametro, usa a lista. Se tiver usa eles, talvez passar como "APPL, NVDIA, ...."
-    # ou checar se symbol está nos dados e se nao estiver, faz o backfill
+# do jeito que está, se usarmos --symbols sem adicionar no txt ele começa a puxar os dados no incremental
+    # adicionar esse symbol na lista ou levantar um erro?
 # mudar logica para conseguir trazer mais de 5000 linhas
+# pedir pro claude code avaliar, buscar falhas, sugerir melhorias 
 
 
 # --- Configuration -----------------------------------------------------------
 SYMBOLS_FILE = Path("ingestion/stocks_to_ingest.txt")
-OUTPUT_PATH = Path("data/stocks")
+DATA_PATH = Path("data/stocks")
 
-START_DATE_BACKFILL = date(2026, 6, 1)        
-END_DATE_BACKFILL  = date.today() # exclusive, will get yesterday's data
-
-START_DATE_INCREMENTAL = date.today() - timedelta(days=1)
-END_DATE_INCREMENTAL = date.today()
-
-START_DATE_INCREMENTAL = date(2026, 7, 13) - timedelta(days=1)
-END_DATE_INCREMENTAL = date(2026, 7, 13)  
+DATA_START_DATE = '2026-06-01'
 
 INTERVAL = "1day"
 TIMEZONE = "UTC"
@@ -42,6 +36,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 def parse_args():
+    """ Read function arguments """
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
@@ -63,21 +58,44 @@ def load_symbols(path: Path) -> list[str]:
     with path.open() as f:
         return [line.strip() for line in f if line.strip()]
 
+def get_start_date_symbol(symbols: list) -> dict: 
+    """ Get min date for each symbol """
+    df_hist = pd.read_parquet(DATA_PATH)
+
+    if not df_hist.empty:
+        min_start_date = df_hist['market_date'].min().strftime("%Y-%m-%d")
+
+        start_date_series = df_hist.groupby('stock_symbol')['market_date'].max() + timedelta(days=1)
+        start_date_series = start_date_series.dt.strftime("%Y-%m-%d")
+        start_date_dict = start_date_series.to_dict()
+
+    else: 
+        start_date_dict = {}
+        min_start_date = DATA_START_DATE
+
+    for symbol in symbols:
+        if symbol not in start_date_dict:
+            start_date_dict[symbol] = min_start_date
+   
+    return start_date_dict
 
 def main() -> None:
+    # connect to Twelve Data
     load_dotenv()
-
     api_key = os.getenv("TWELVE_DATA_API_KEY")
     if not api_key:
         raise RuntimeError("TWELVE_DATA_API_KEY is not set. Check your .env file.")
     
+    td = TDClient(apikey=api_key)
+    
+    # read arguments
     args = parse_args()
     if args.backfill:
         logger.info("Running in backfill mode.")
-        START_DATE, END_DATE = START_DATE_BACKFILL, END_DATE_BACKFILL
+        backfill_ind = True
     else:
         logger.info("Running incremental load.")
-        START_DATE, END_DATE = START_DATE_INCREMENTAL, END_DATE_INCREMENTAL
+        backfill_ind = False
 
     if not args.symbols:
         symbols = load_symbols(SYMBOLS_FILE)
@@ -87,44 +105,63 @@ def main() -> None:
     if not symbols:
         raise RuntimeError(f"No symbols found in {SYMBOLS_FILE}.")
 
-    logger.info(
-        "Ingesting data from %s to %s. Stocks: %s",
-        START_DATE, END_DATE, ", ".join(symbols),
-    )
+    # empty dataframe
+    df_concat = pd.DataFrame()
 
-    td = TDClient(apikey=api_key)
-    ts = td.time_series(
-        symbol=symbols,
-        interval=INTERVAL,
-        start_date=START_DATE.isoformat(),
-        end_date=END_DATE.isoformat(),
-        outputsize=MAX_OUTPUTSIZE,
-        timezone=TIMEZONE,
-    )
-    
-    try:
-        df = ts.as_pandas()        
+    # parameters for api. start_date is the min data of each symbol
+    end_date = date.today()
+    start_date_dict = get_start_date_symbol(symbols)
 
-    except BadRequestError as exc:
-        if "No data is available" in str(exc):
-            logger.warning(
-                "No data from %s to %s, likely a non-trading day. Skipping.",
-                START_DATE, END_DATE
-            )
-            return
-        raise
+    # loop through each symbol and bring data. Concat with other results
+    for symbol in start_date_dict:
+        if backfill_ind: 
+            start_date = DATA_START_DATE
+        else:
+            start_date = start_date_dict[symbol]
 
-    if len(symbols) > 1:
-        df = df.reset_index().rename(columns={'level_0': 'stock_symbol', 'level_1': 'market_date'})
-    else:
+        logger.info(
+            "Ingesting data from %s to %s. Stock: %s",
+            start_date, end_date, symbol,
+        )
+        ts = td.time_series(
+            symbol=symbol,
+            interval=INTERVAL,
+            start_date=start_date,
+            end_date=end_date.isoformat(),
+            outputsize=MAX_OUTPUTSIZE,
+            timezone=TIMEZONE,
+        )
+        
+        try:
+            df = ts.as_pandas()        
+
+        except BadRequestError as exc:
+            if "No data is available" in str(exc):
+                logger.warning(
+                    "No data for %s from %s to %s, likely a non-trading day. Skipping.",
+                    symbol, start_date, end_date
+                )
+                continue
+            raise
+
         df = df.reset_index().rename(columns={'datetime': 'market_date'})
-        df.insert(0, 'stock_symbol', symbols[0])
-    
-    df['ingestion_date'] = date.today()
+        df.insert(0, 'stock_symbol', symbol)
 
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    logger.info("Downloaded %d rows. Saving to %s", len(df), OUTPUT_PATH)
-    df.to_parquet(path=OUTPUT_PATH, partition_cols=['ingestion_date'])  # TODO: partition + incremental writes
+        df_concat = pd.concat([df_concat, df])
+
+    if df_concat.empty:
+        logger.warning("No data to be inserted")
+        return
+
+    # adjust date format
+    df_concat['market_date'] = pd.to_datetime(df_concat['market_date'], format='%Y-%d-%m')
+    df_concat['ingestion_datetime'] = datetime.now()
+    df_concat['ingestion_date'] = pd.to_datetime(date.today())
+
+    # save data
+    DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
+    logger.info("Downloaded %d rows. Saving to %s", len(df_concat), DATA_PATH)
+    df_concat.to_parquet(path=DATA_PATH, partition_cols=['ingestion_date'])  
     logger.info("Done.")
 
 if __name__ == "__main__":
