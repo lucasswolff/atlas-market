@@ -10,12 +10,12 @@ import pandas as pd
 from twelvedata import TDClient
 from twelvedata.exceptions import BadRequestError
 
-# fazer arquivo semelhante para commodities
-# refatorar para stocks e commodities usarem um arquivo de twelve data ingestion
-    # faz sentido, ou puxar tudo com a mesma chamada?
+# mudar logica para conseguir trazer mais de 5000 linhas
+# fazer arquivo semelhante para commodities?
+    # acho que nao precisa, mas como vou flaggar se é stock ou commoditie?
+    # duas opções: mapping (dbt seed) ou dois arquivos diferentes
 # do jeito que está, se usarmos --symbols sem adicionar no txt ele começa a puxar os dados no incremental
     # adicionar esse symbol na lista ou levantar um erro?
-# mudar logica para conseguir trazer mais de 5000 linhas
 # pedir pro claude code avaliar, buscar falhas, sugerir melhorias 
 
 
@@ -23,7 +23,7 @@ from twelvedata.exceptions import BadRequestError
 SYMBOLS_FILE = Path("ingestion/stocks_to_ingest.txt")
 DATA_PATH = Path("data/stocks")
 
-DATA_START_DATE = '2026-06-01'
+DATA_START_DATE = '2005-01-01'
 
 INTERVAL = "1day"
 TIMEZONE = "UTC"
