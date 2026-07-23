@@ -11,6 +11,9 @@ from twelvedata import TDClient
 from twelvedata.exceptions import BadRequestError
 
 # mudar logica para conseguir trazer mais de 5000 linhas
+    # quebrei um loops de n_chunks
+    # ver com a melhor forma de difinir start_date e end_date em cada chamada
+    # talvez denifir isso antes do loop (e.g. loop1: 2005-01-01  + 5000, loop2...)
 # fazer arquivo semelhante para commodities?
     # acho que nao precisa, mas como vou flaggar se é stock ou commoditie?
     # duas opções: mapping (dbt seed) ou dois arquivos diferentes
@@ -109,7 +112,7 @@ def main() -> None:
     df_concat = pd.DataFrame()
 
     # parameters for api. start_date is the min data of each symbol
-    end_date = date.today()
+    end_date_datetime = date.today()
     start_date_dict = get_start_date_symbol(symbols)
 
     # loop through each symbol and bring data. Concat with other results
@@ -119,35 +122,57 @@ def main() -> None:
         else:
             start_date = start_date_dict[symbol]
 
-        logger.info(
-            "Ingesting data from %s to %s. Stock: %s",
-            start_date, end_date, symbol,
-        )
-        ts = td.time_series(
-            symbol=symbol,
-            interval=INTERVAL,
-            start_date=start_date,
-            end_date=end_date.isoformat(),
-            outputsize=MAX_OUTPUTSIZE,
-            timezone=TIMEZONE,
-        )
-        
-        try:
-            df = ts.as_pandas()        
+        # split the api calls in calls with outputsize <= 5000 (Twelve data limit)
+        # using the calendar days is a naive approach, because in a year we don't have data for holidays and weekends
+        # but we stay on the safe side, given it would be harder and prone to error to account for holidays in different countries
 
-        except BadRequestError as exc:
-            if "No data is available" in str(exc):
-                logger.warning(
-                    "No data for %s from %s to %s, likely a non-trading day. Skipping.",
-                    symbol, start_date, end_date
-                )
-                continue
-            raise
+        start_date_datetime = date.fromisoformat(start_date)
+        days_diff = (end_date_datetime - start_date_datetime).days
 
-        df = df.reset_index().rename(columns={'datetime': 'market_date'})
-        df.insert(0, 'stock_symbol', symbol)
+        n_chunks = days_diff // MAX_OUTPUTSIZE + 1
 
-        df_concat = pd.concat([df_concat, df])
+        start_date_datetime_chunk = start_date_datetime
+
+        for chunk in range(0,n_chunks):
+
+            end_date_datetime_chunk = start_date_datetime_chunk + timedelta(days=MAX_OUTPUTSIZE)
+
+            end_date_datetime_chunk = min(end_date_datetime_chunk, end_date_datetime)
+            
+            logger.info(
+                "Ingesting data from %s to %s. Stock: %s",
+                start_date_datetime_chunk, end_date_datetime_chunk, symbol,
+            )
+
+            ts = td.time_series(
+                symbol=symbol,
+                interval=INTERVAL,
+                start_date=start_date_datetime_chunk,
+                end_date=end_date_datetime_chunk.isoformat(),
+                outputsize=MAX_OUTPUTSIZE,
+                timezone=TIMEZONE,
+            )
+            
+            try:
+                df = ts.as_pandas()        
+
+            except BadRequestError as exc:
+                if "No data is available" in str(exc):
+                    logger.warning(
+                        "No data for %s from %s to %s, likely a non-trading day. Skipping.",
+                        symbol, start_date_datetime_chunk, end_date_datetime_chunk
+                    )
+                    continue
+                raise
+
+            df = df.sort_values('market_date')
+            df = df.reset_index().rename(columns={'datetime': 'market_date'})
+            df.insert(0, 'stock_symbol', symbol)
+
+            df_concat = pd.concat([df_concat, df])
+
+            start_date_datetime_chunk = end_date_datetime_chunk
+
 
     if df_concat.empty:
         logger.warning("No data to be inserted")
