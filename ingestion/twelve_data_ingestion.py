@@ -10,23 +10,18 @@ import pandas as pd
 from twelvedata import TDClient
 from twelvedata.exceptions import BadRequestError
 
-# mudar logica para conseguir trazer mais de 5000 linhas
-    # quebrei um loops de n_chunks
-    # ver com a melhor forma de difinir start_date e end_date em cada chamada
-    # talvez denifir isso antes do loop (e.g. loop1: 2005-01-01  + 5000, loop2...)
-# fazer arquivo semelhante para commodities?
-    # acho que nao precisa, mas como vou flaggar se é stock ou commoditie?
-    # duas opções: mapping (dbt seed) ou dois arquivos diferentes
-# do jeito que está, se usarmos --symbols sem adicionar no txt ele começa a puxar os dados no incremental
-    # adicionar esse symbol na lista ou levantar um erro?
-# pedir pro claude code avaliar, buscar falhas, sugerir melhorias 
+
+# problemas: 
+# nem todos vao ter dados historicos para aquela data (ex: No data for PETR4 from 1980-01-01 to 1993-09-09)
+# You have run out of API credits for the current minute. 9 API credits were used, with the current limit being 8
+    # adicionar um sleep
 
 
 # --- Configuration -----------------------------------------------------------
-SYMBOLS_FILE = Path("ingestion/stocks_to_ingest.txt")
-DATA_PATH = Path("data/stocks")
+ASSETS_LIST_FILE = Path("ingestion/assets_to_ingest.csv")
+DATA_PATH = Path("data/assets_time_series")
 
-DATA_START_DATE = '2005-01-01'
+DATA_START_DATE = '2018-01-01'
 
 INTERVAL = "1day"
 TIMEZONE = "UTC"
@@ -48,27 +43,26 @@ def parse_args():
         help="Run a full backfill instead of an incremental load.",
     )
     parser.add_argument(
-        "--symbols",
+        "--assets",
         nargs="+",
-        metavar="SYMBOL",
-        help="Backfill these specific symbols instead of reading stocks_to_ingest.txt "
-             "(e.g. --backfill --symbols AAPL MSFT). Use with --backfill.",
+        metavar="ASSET",
+        help="Backfill these specific assets instead of reading assets_to_ingest.csv"
+             "(e.g. --backfill --assets AAPL MSFT). Use with --backfill.",
     )
     return parser.parse_args()
 
-def load_symbols(path: Path) -> list[str]:
-    """Read tickers from a file, one per line, ignoring blank lines."""
-    with path.open() as f:
-        return [line.strip() for line in f if line.strip()]
+def load_assets(df: pd.DataFrame) -> list[str]:
+    """Read assets from a file"""
+    return df['asset'].dropna().to_list()
 
-def get_start_date_symbol(symbols: list) -> dict: 
-    """ Get min date for each symbol """
+def get_start_date_asset(assets: list) -> dict: 
+    """ Get min date for each asset """
     df_hist = pd.read_parquet(DATA_PATH)
 
     if not df_hist.empty:
         min_start_date = df_hist['market_date'].min().strftime("%Y-%m-%d")
 
-        start_date_series = df_hist.groupby('stock_symbol')['market_date'].max() + timedelta(days=1)
+        start_date_series = df_hist.groupby('asset')['market_date'].max() + timedelta(days=1)
         start_date_series = start_date_series.dt.strftime("%Y-%m-%d")
         start_date_dict = start_date_series.to_dict()
 
@@ -76,9 +70,9 @@ def get_start_date_symbol(symbols: list) -> dict:
         start_date_dict = {}
         min_start_date = DATA_START_DATE
 
-    for symbol in symbols:
-        if symbol not in start_date_dict:
-            start_date_dict[symbol] = min_start_date
+    for asset in assets:
+        if asset not in start_date_dict:
+            start_date_dict[asset] = min_start_date
    
     return start_date_dict
 
@@ -90,6 +84,9 @@ def main() -> None:
         raise RuntimeError("TWELVE_DATA_API_KEY is not set. Check your .env file.")
     
     td = TDClient(apikey=api_key)
+
+    # get assets list
+    df_assets = pd.read_csv(ASSETS_LIST_FILE) 
     
     # read arguments
     args = parse_args()
@@ -100,27 +97,37 @@ def main() -> None:
         logger.info("Running incremental load.")
         backfill_ind = False
 
-    if not args.symbols:
-        symbols = load_symbols(SYMBOLS_FILE)
-    else: 
-        symbols = args.symbols
+    assets_list = load_assets(df_assets)
 
-    if not symbols:
-        raise RuntimeError(f"No symbols found in {SYMBOLS_FILE}.")
+    if not args.assets:
+        assets = assets_list
+    else: 
+        assets = args.assets
+
+        if not set(assets).issubset(assets_list):
+            raise RuntimeError(f"Passed assets not found in {ASSETS_LIST_FILE}. Please add to the list along with its asset type")
+
+    if not assets:
+        raise RuntimeError(f"No assets found in {ASSETS_LIST_FILE}.")
+
+    df_assets_filtered = df_assets[df_assets["asset"].isin(assets)]
+
+    if df_assets_filtered['asset_type'].isna().sum() > 0:
+        raise RuntimeError(f"Please fill the asset_type column in {ASSETS_LIST_FILE}")
 
     # empty dataframe
     df_concat = pd.DataFrame()
 
-    # parameters for api. start_date is the min data of each symbol
+    # parameters for api. start_date is the min data of each asset
     end_date_datetime = date.today()
-    start_date_dict = get_start_date_symbol(symbols)
+    start_date_dict = get_start_date_asset(assets)
 
-    # loop through each symbol and bring data. Concat with other results
-    for symbol in start_date_dict:
+    # loop through each asset and bring data. Concat with other results
+    for asset in start_date_dict:
         if backfill_ind: 
             start_date = DATA_START_DATE
         else:
-            start_date = start_date_dict[symbol]
+            start_date = start_date_dict[asset]
 
         # split the api calls in calls with outputsize <= 5000 (Twelve data limit)
         # using the calendar days is a naive approach, because in a year we don't have data for holidays and weekends
@@ -133,7 +140,7 @@ def main() -> None:
 
         start_date_datetime_chunk = start_date_datetime
 
-        for chunk in range(0,n_chunks):
+        for _ in range(0,n_chunks):
 
             end_date_datetime_chunk = start_date_datetime_chunk + timedelta(days=MAX_OUTPUTSIZE)
 
@@ -141,11 +148,11 @@ def main() -> None:
             
             logger.info(
                 "Ingesting data from %s to %s. Stock: %s",
-                start_date_datetime_chunk, end_date_datetime_chunk, symbol,
+                start_date_datetime_chunk, end_date_datetime_chunk, asset,
             )
 
             ts = td.time_series(
-                symbol=symbol,
+                symbol=asset,
                 interval=INTERVAL,
                 start_date=start_date_datetime_chunk,
                 end_date=end_date_datetime_chunk.isoformat(),
@@ -159,29 +166,32 @@ def main() -> None:
             except BadRequestError as exc:
                 if "No data is available" in str(exc):
                     logger.warning(
-                        "No data for %s from %s to %s, likely a non-trading day. Skipping.",
-                        symbol, start_date_datetime_chunk, end_date_datetime_chunk
+                        "No data for %s from %s to %s. Skipping.",
+                        asset, start_date_datetime_chunk, end_date_datetime_chunk
                     )
                     continue
                 raise
 
-            df = df.sort_values('market_date')
+            df = df.sort_values('datetime')
             df = df.reset_index().rename(columns={'datetime': 'market_date'})
-            df.insert(0, 'stock_symbol', symbol)
+            df.insert(0, 'asset', asset)
 
             df_concat = pd.concat([df_concat, df])
 
             start_date_datetime_chunk = end_date_datetime_chunk
 
-
     if df_concat.empty:
         logger.warning("No data to be inserted")
         return
 
+    df_concat = pd.merge(df_concat, df_assets, on='asset', how='left')
+
     # adjust date format
-    df_concat['market_date'] = pd.to_datetime(df_concat['market_date'], format='%Y-%d-%m')
+    df_concat['market_date'] = pd.to_datetime(df_concat['market_date'], format='%Y-%m-%d')
     df_concat['ingestion_datetime'] = datetime.now()
-    df_concat['ingestion_date'] = pd.to_datetime(date.today())
+    df_concat['ingestion_date'] = date.today().isoformat() 
+
+    print(df_concat)
 
     # save data
     DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
