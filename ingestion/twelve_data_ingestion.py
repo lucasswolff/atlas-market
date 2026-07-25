@@ -2,6 +2,7 @@
 
 import logging
 import os
+import time
 from datetime import datetime, date, timedelta
 from pathlib import Path
 from dotenv import load_dotenv
@@ -11,21 +12,16 @@ from twelvedata import TDClient
 from twelvedata.exceptions import BadRequestError
 
 
-# problemas: 
-# nem todos vao ter dados historicos para aquela data (ex: No data for PETR4 from 1980-01-01 to 1993-09-09)
-# You have run out of API credits for the current minute. 9 API credits were used, with the current limit being 8
-    # adicionar um sleep
-
-
 # --- Configuration -----------------------------------------------------------
 ASSETS_LIST_FILE = Path("ingestion/assets_to_ingest.csv")
 DATA_PATH = Path("data/assets_time_series")
 
-DATA_START_DATE = '2018-01-01'
+DATA_START_DATE = '1985-01-01'
 
 INTERVAL = "1day"
 TIMEZONE = "UTC"
 MAX_OUTPUTSIZE = 5000 # Twelve Data's per-call maximum
+MAX_API_CALLS_PER_MINUTE = 8
 
 logging.basicConfig(
     level=logging.INFO,
@@ -76,6 +72,31 @@ def get_start_date_asset(assets: list) -> dict:
    
     return start_date_dict
 
+def sleep_api_call(max_api_calls_per_minute, datetime_minute, count_api_calls_minute):
+    """ Sleep if max api calls limit per minute has been reached """
+    if datetime_minute == datetime.now().minute:
+        count_api_calls_minute += 1
+    else:
+        print('aqui no else')
+        count_api_calls_minute = 0
+        datetime_minute = datetime.now().minute
+
+    if count_api_calls_minute >= max_api_calls_per_minute:
+        now = datetime.now()
+        next_minute = (now + timedelta(minutes=1)).replace(second=0, microsecond=0)
+        sleep_seconds = (next_minute - now).total_seconds()
+
+        print(f"Sleeping for {sleep_seconds:.2f} seconds") # remover
+        time.sleep(sleep_seconds)
+
+        count_api_calls_minute = 0
+        datetime_minute = datetime.now().minute
+
+    print(datetime_minute, count_api_calls_minute)
+
+    return datetime_minute, count_api_calls_minute
+
+
 def main() -> None:
     # connect to Twelve Data
     load_dotenv()
@@ -121,6 +142,9 @@ def main() -> None:
     # parameters for api. start_date is the min data of each asset
     end_date_datetime = date.today()
     start_date_dict = get_start_date_asset(assets)
+
+    count_api_calls_minute = 0
+    datetime_minute = datetime.now().minute
 
     # loop through each asset and bring data. Concat with other results
     for asset in start_date_dict:
@@ -169,6 +193,8 @@ def main() -> None:
                         "No data for %s from %s to %s. Skipping.",
                         asset, start_date_datetime_chunk, end_date_datetime_chunk
                     )
+                    start_date_datetime_chunk = end_date_datetime_chunk
+                    datetime_minute, count_api_calls_minute = sleep_api_call(MAX_API_CALLS_PER_MINUTE, datetime_minute, count_api_calls_minute)
                     continue
                 raise
 
@@ -179,6 +205,8 @@ def main() -> None:
             df_concat = pd.concat([df_concat, df])
 
             start_date_datetime_chunk = end_date_datetime_chunk
+
+            datetime_minute, count_api_calls_minute = sleep_api_call(MAX_API_CALLS_PER_MINUTE, datetime_minute, count_api_calls_minute)
 
     if df_concat.empty:
         logger.warning("No data to be inserted")
