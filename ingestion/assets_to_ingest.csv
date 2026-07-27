@@ -1,5 +1,4 @@
-asset,asset_type
-PETR4,STOCK
-XOM,STOCK
-AAPL,STOCK
-ZS,COMMODITY
+asset,asset_type,provider,market,currency
+XOM,STOCK,twelve_data,US,USD
+AAPL,STOCK,twelve_data,US,USD
+ZS,COMMODITY,twelve_data,US,USD

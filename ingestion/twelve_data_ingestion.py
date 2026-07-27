@@ -11,6 +11,8 @@ import pandas as pd
 from twelvedata import TDClient
 from twelvedata.exceptions import BadRequestError
 
+# criar um arquivo de yahoo, ele vai usar o .csv, puxando pelo provider
+
 
 # --- Configuration -----------------------------------------------------------
 ASSETS_LIST_FILE = Path("ingestion/assets_to_ingest.csv")
@@ -58,6 +60,8 @@ def get_start_date_asset(assets: list) -> dict:
     if not df_hist.empty:
         min_start_date = df_hist['market_date'].min().strftime("%Y-%m-%d")
 
+        df_hist = df_hist[df_hist['assets'].isin(assets)]
+
         start_date_series = df_hist.groupby('asset')['market_date'].max() + timedelta(days=1)
         start_date_series = start_date_series.dt.strftime("%Y-%m-%d")
         start_date_dict = start_date_series.to_dict()
@@ -92,8 +96,6 @@ def sleep_api_call(max_api_calls_per_minute, datetime_minute, count_api_calls_mi
         count_api_calls_minute = 0
         datetime_minute = datetime.now().minute
 
-    print(datetime_minute, count_api_calls_minute)
-
     return datetime_minute, count_api_calls_minute
 
 
@@ -108,6 +110,7 @@ def main() -> None:
 
     # get assets list
     df_assets = pd.read_csv(ASSETS_LIST_FILE) 
+    df_assets = df_assets[df_assets['provider'] == 'twelve_data']
     
     # read arguments
     args = parse_args()
