@@ -2,3 +2,5 @@ asset,asset_type,provider,market,currency
 XOM,STOCK,twelve_data,US,USD
 AAPL,STOCK,twelve_data,US,USD
 ZS,COMMODITY,twelve_data,US,USD
+PETR4.SA,STOCK,yfinance,BR,BRL
+VALE3.SA,STOCK,yfinance,BR,BRL

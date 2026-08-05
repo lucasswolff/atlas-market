@@ -11,9 +11,6 @@ import pandas as pd
 from twelvedata import TDClient
 from twelvedata.exceptions import BadRequestError
 
-# criar um arquivo de yahoo, ele vai usar o .csv, puxando pelo provider
-
-
 # --- Configuration -----------------------------------------------------------
 ASSETS_LIST_FILE = Path("ingestion/assets_to_ingest.csv")
 DATA_PATH = Path("data/assets_time_series")
@@ -57,10 +54,12 @@ def get_start_date_asset(assets: list) -> dict:
     """ Get min date for each asset """
     df_hist = pd.read_parquet(DATA_PATH)
 
+    df_hist = df_hist[df_hist['provider'] == 'twelve_data']
+
     if not df_hist.empty:
         min_start_date = df_hist['market_date'].min().strftime("%Y-%m-%d")
 
-        df_hist = df_hist[df_hist['assets'].isin(assets)]
+        df_hist = df_hist[df_hist['asset'].isin(assets)]
 
         start_date_series = df_hist.groupby('asset')['market_date'].max() + timedelta(days=1)
         start_date_series = start_date_series.dt.strftime("%Y-%m-%d")
@@ -127,7 +126,6 @@ def main() -> None:
         assets = assets_list
     else: 
         assets = args.assets
-
         if not set(assets).issubset(assets_list):
             raise RuntimeError(f"Passed assets not found in {ASSETS_LIST_FILE}. Please add to the list along with its asset type")
 
@@ -221,8 +219,6 @@ def main() -> None:
     df_concat['market_date'] = pd.to_datetime(df_concat['market_date'], format='%Y-%m-%d')
     df_concat['ingestion_datetime'] = datetime.now()
     df_concat['ingestion_date'] = date.today().isoformat() 
-
-    print(df_concat)
 
     # save data
     DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
