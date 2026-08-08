@@ -1,10 +1,7 @@
 
 import logging
-import os
-import time
 from datetime import datetime, date, timedelta
 from pathlib import Path
-from dotenv import load_dotenv
 import argparse
 import pandas as pd
 import yfinance as yf
@@ -115,6 +112,11 @@ def main() -> None:
             start_date = DATA_START_DATE
         else:
             start_date = start_date_dict[asset] 
+
+        logger.info(
+            "Ingesting data from %s to %s. Stock: %s",
+            start_date, end_date, asset,
+        )
 
         try: 
             df = yf.download(
