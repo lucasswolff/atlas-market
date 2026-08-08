@@ -9,7 +9,7 @@ import yfinance as yf
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
 ASSETS_LIST_FILE = Path("ingestion/assets_to_ingest.csv")
-DATA_PATH = Path("data/assets_time_series")
+DATA_PATH = Path("data/market")
 
 DATA_START_DATE = '1985-01-01'
 

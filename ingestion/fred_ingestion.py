@@ -1,6 +1,5 @@
 import logging
 import os
-import time
 from datetime import datetime, date, timedelta
 from pathlib import Path
 from dotenv import load_dotenv
@@ -12,7 +11,7 @@ import pandas as pd
 # EFFR: Effective Federal Funds Rate. Daily and represents the effective overnight federal funds rate.
 SERIES_IDS = ['CPIAUCSL','EFFR']
 
-DATA_PATH = Path("data/macro") # mudar esse nome
+DATA_PATH = Path("data/macro") 
 
 DATA_START_DATE = '1985-01-01'
 
@@ -44,7 +43,7 @@ def get_start_date_serie(series_ids: list) -> dict:
         min_start_date = df_hist['date'].min().strftime("%Y-%m-%d")
 
         start_date_series = (
-            df_hist.groupby("serie_id")["date"].max()
+            df_hist.groupby("series_id")["date"].max()
             - pd.DateOffset(months=2)
         ).dt.to_period("M").dt.to_timestamp()
         start_date_series = start_date_series.dt.strftime("%Y-%m-%d")
@@ -54,9 +53,9 @@ def get_start_date_serie(series_ids: list) -> dict:
         start_date_dict = {}
         min_start_date = DATA_START_DATE
 
-    for serie_id in series_ids:
-        if serie_id not in start_date_dict:
-            start_date_dict[serie_id] = min_start_date
+    for series_id in series_ids:
+        if series_id not in start_date_dict:
+            start_date_dict[series_id] = min_start_date
    
     return start_date_dict
 
@@ -84,19 +83,19 @@ def main() -> None:
     start_date_dict = get_start_date_serie(series_ids_list)
 
     # loop through each serie and bring data. Concat with other results
-    for serie_id in start_date_dict:
+    for series_id in start_date_dict:
         if backfill_ind: 
             start_date = DATA_START_DATE
         else:
-            start_date = start_date_dict[serie_id] 
+            start_date = start_date_dict[series_id] 
 
         logger.info(
                 "Ingesting data from %s to %s. Serie: %s",
-                start_date, end_date, serie_id,
+                start_date, end_date, series_id,
         )
 
         params = {
-            "series_id": serie_id,
+            "series_id": series_id,
             "api_key": api_key,
             "file_type": "json",
             "observation_start": start_date
@@ -118,9 +117,9 @@ def main() -> None:
             raise
 
         df = df.reset_index()
-        df.insert(0, 'serie_id', serie_id)
+        df.insert(0, 'series_id', series_id)
 
-        df = df[['serie_id','date','value','realtime_start','realtime_end']]
+        df = df[['series_id','date','value','realtime_start','realtime_end']]
 
         df = df.sort_values('date')
 
