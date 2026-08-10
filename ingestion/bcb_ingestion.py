@@ -1,15 +1,16 @@
 import logging
 import os
 from datetime import datetime, date, timedelta
+import time
 from pathlib import Path
 from dotenv import load_dotenv
 import requests
 import argparse
 import pandas as pd
 
-# adicionar macro mapping nos dois (FRED e BCB)
-# nos dados tem colunas level_0 e index, ver o que é isso 
 # quebrar em 10 anos
+# adicionar macro mapping nos dois (FRED e BCB)
+
 
 SERIES_IDS = {
     "selic": 432, # returns daily time series
@@ -18,9 +19,11 @@ SERIES_IDS = {
 
 DATA_PATH = Path("data/macro") 
 
-DATA_START_DATE = '1985-01-01'
+DATA_START_DATE = '2000-01-01'
 
 BASE_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{series_id}/dados"
+
+MAX_RETRIES = 3
 
 logging.basicConfig(
     level=logging.INFO,
@@ -84,59 +87,68 @@ def main() -> None:
     df_concat = pd.DataFrame()
 
     # parameters for api. start_date is the min data of each asset
-    end_date = date.today().isoformat()
+    end_date = datetime.today()
     start_date_dict = get_start_date_serie(series_ids_list)
 
     # loop through each serie and bring data. Concat with other results
     for serie_id in start_date_dict:
+        bc_url = BASE_URL.format(series_id=serie_id)
+
         if backfill_ind: 
             start_date = DATA_START_DATE
         else:
             start_date = start_date_dict[serie_id] 
 
-        start_date = '2020-01-01'
+        start_date = datetime.strptime(start_date, "%Y-%m-%d")
+        end_date_chunk = start_date
 
-        logger.info(
-                "Ingesting data from %s to %s. Serie: %s",
-                start_date, end_date, serie_id,
-        )
+        while end_date_chunk < end_date:
+            end_date_chunk = min(end_date_chunk + timedelta(days=365 * 9), end_date)
 
-        bc_url = BASE_URL.format(series_id=serie_id)
+            start_date_formated = start_date.strftime("%d/%m/%Y")
+            end_date_chunk_formated = end_date_chunk.strftime("%d/%m/%Y")
 
-        start_date_formated = datetime.strptime(start_date, "%Y-%m-%d").strftime("%d/%m/%Y")
-        end_date_formated = datetime.strptime(end_date, "%Y-%m-%d").strftime("%d/%m/%Y")
+            logger.info(
+                    "Ingesting data from %s to %s. Serie: %s",
+                    start_date, end_date_chunk, serie_id,
+            )
 
-        params = {
-            "formato": "json",
-            "dataInicial": start_date_formated,
-            "dataFinal": end_date_formated,
-        }
+            start_date_formated = start_date.strftime("%d/%m/%Y")
+            end_date_chunk_formated = end_date_chunk.strftime("%d/%m/%Y")
 
-        try:
-            response = requests.get(bc_url, params=params)
-            response.raise_for_status()
+            params = {
+                "formato": "json",
+                "dataInicial": start_date_formated,
+                "dataFinal": end_date_chunk_formated,
+            }
 
-            data = response.json()
-            df = pd.DataFrame(data)
+            for attempt in range(1, MAX_RETRIES + 1):
+                try:
+                    response = requests.get(bc_url, params=params, timeout=60)
+                    response.raise_for_status()
 
-        except requests.RequestException:
-            logger.exception("Failed to fetch BCB data")
-            raise
+                    data = response.json()
+                    df = pd.DataFrame(data)
 
-        except (ValueError, KeyError):
-            logger.exception("Invalid response received from BCB")
-            raise
+                    break
 
-        df = df.reset_index()
-        df.insert(0, 'serie_id', serie_id)
+                except (requests.RequestException, ValueError) as e:
+                    if attempt == MAX_RETRIES:
+                        raise
+                    wait = 2 ** attempt  # 2s, 4s, 8s...
+                    logger.warning("Attempt %d failed (%s), retrying in %ds", attempt, e, wait)
+                    time.sleep(wait)
 
-        df = df.reset_index().rename(columns={'data': 'date','valor' : 'value'})
+            df = df.rename(columns={'data': 'date','valor' : 'value'})
+            df.insert(0, 'serie_id', serie_id)
 
-        df = df.sort_values('date')
+            df['date'] = pd.to_datetime(df["date"], format="%d/%m/%Y")
 
-        # print(df) 
+            df = df.sort_values('date')
 
-        df_concat = pd.concat([df_concat, df])
+            df_concat = pd.concat([df_concat, df])
+
+            start_date = end_date_chunk + timedelta(days=1)
 
     if df_concat.empty:
         logger.warning("No data to be inserted")
@@ -146,8 +158,6 @@ def main() -> None:
     df_concat['date'] = pd.to_datetime(df_concat['date'], format='%d/%m/%Y')
     df_concat['ingestion_datetime'] = datetime.now()
     df_concat['ingestion_date'] = date.today().isoformat() 
-
-    return
 
     # save data
     DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
