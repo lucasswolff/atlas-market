@@ -12,6 +12,7 @@ import pandas as pd
 SERIES_IDS = ['CPIAUCSL','EFFR']
 
 DATA_PATH = Path("data/macro") 
+MACRO_MAPPING_FILE = Path("ingestion/macro_mapping.csv")
 
 DATA_START_DATE = '1985-01-01'
 
@@ -39,6 +40,8 @@ def get_start_date_serie(series_ids: list) -> dict:
     """ Get min date for each asset """
     df_hist = pd.read_parquet(DATA_PATH)
 
+    df_hist = df_hist[df_hist['provider'] == 'FRED']
+
     if not df_hist.empty:
         min_start_date = df_hist['date'].min().strftime("%Y-%m-%d")
 
@@ -61,6 +64,11 @@ def get_start_date_serie(series_ids: list) -> dict:
 
 
 def main() -> None:
+
+    # get assets list
+    df_macro = pd.read_csv(MACRO_MAPPING_FILE) 
+    df_macro = df_macro[df_macro['provider'] == 'FRED']
+
     load_dotenv()
     api_key = os.getenv("FRED_API_KEY")  
 
@@ -128,6 +136,8 @@ def main() -> None:
     if df_concat.empty:
         logger.warning("No data to be inserted")
         return
+
+    df_concat = pd.merge(df_concat, df_macro, on='series_id', how='left')
 
     # adjust date format
     df_concat['date'] = pd.to_datetime(df_concat['date'], format='%Y-%m-%d')

@@ -1,5 +1,5 @@
 series_id,name,provider,market,type
 CPIAUCSL,"US Consumer Price Index",FRED,US,Index
 EFFR,"Effective Federal Funds Rate",FRED,US,Percentage
-432,Selic,BCB,BR,???
-433,IPCA,BCB,BR,???
+432,Selic,BCB,BR,Percentage
+433,IPCA,BCB,BR,Percentage

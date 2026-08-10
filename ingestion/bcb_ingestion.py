@@ -8,16 +8,15 @@ import requests
 import argparse
 import pandas as pd
 
-# quebrar em 10 anos
 # adicionar macro mapping nos dois (FRED e BCB)
-
 
 SERIES_IDS = {
     "selic": 432, # returns daily time series
     "ipca": 433,  # returns monthly
 }
 
-DATA_PATH = Path("data/macro") 
+DATA_PATH = Path("data/macro")
+MACRO_MAPPING_FILE = Path("ingestion/macro_mapping.csv")
 
 DATA_START_DATE = '2000-01-01'
 
@@ -47,11 +46,13 @@ def get_start_date_serie(series_ids: list) -> dict:
     """ Get min date for each asset """
     df_hist = pd.read_parquet(DATA_PATH)
 
+    df_hist = df_hist[df_hist['provider'] == 'BCB']
+
     if not df_hist.empty:
         min_start_date = df_hist['date'].min().strftime("%Y-%m-%d")
 
         start_date_series = (
-            df_hist.groupby("serie_id")["date"].max()
+            df_hist.groupby("series_id")["date"].max()
             - pd.DateOffset(months=2)
         ).dt.to_period("M").dt.to_timestamp()
         start_date_series = start_date_series.dt.strftime("%Y-%m-%d")
@@ -61,16 +62,17 @@ def get_start_date_serie(series_ids: list) -> dict:
         start_date_dict = {}
         min_start_date = DATA_START_DATE
 
-    for serie_id in series_ids:
-        if serie_id not in start_date_dict:
-            start_date_dict[serie_id] = min_start_date
+    for series_id in series_ids:
+        if series_id not in start_date_dict:
+            start_date_dict[series_id] = min_start_date
    
     return start_date_dict
 
 
 def main() -> None:
-    load_dotenv()
-    api_key = os.getenv("FRED_API_KEY")  
+    # get assets list
+    df_macro = pd.read_csv(MACRO_MAPPING_FILE) 
+    df_macro = df_macro[df_macro['provider'] == 'BCB']
 
     # read arguments
     args = parse_args()
@@ -91,13 +93,13 @@ def main() -> None:
     start_date_dict = get_start_date_serie(series_ids_list)
 
     # loop through each serie and bring data. Concat with other results
-    for serie_id in start_date_dict:
-        bc_url = BASE_URL.format(series_id=serie_id)
+    for series_id in start_date_dict:
+        bc_url = BASE_URL.format(series_id=series_id)
 
         if backfill_ind: 
             start_date = DATA_START_DATE
         else:
-            start_date = start_date_dict[serie_id] 
+            start_date = start_date_dict[series_id] 
 
         start_date = datetime.strptime(start_date, "%Y-%m-%d")
         end_date_chunk = start_date
@@ -110,7 +112,7 @@ def main() -> None:
 
             logger.info(
                     "Ingesting data from %s to %s. Serie: %s",
-                    start_date, end_date_chunk, serie_id,
+                    start_date, end_date_chunk, series_id,
             )
 
             start_date_formated = start_date.strftime("%d/%m/%Y")
@@ -140,7 +142,7 @@ def main() -> None:
                     time.sleep(wait)
 
             df = df.rename(columns={'data': 'date','valor' : 'value'})
-            df.insert(0, 'serie_id', serie_id)
+            df.insert(0, 'series_id', series_id)
 
             df['date'] = pd.to_datetime(df["date"], format="%d/%m/%Y")
 
@@ -153,6 +155,10 @@ def main() -> None:
     if df_concat.empty:
         logger.warning("No data to be inserted")
         return
+
+    df_concat["series_id"] = df_concat["series_id"].astype(str)
+
+    df_concat = pd.merge(df_concat, df_macro, on='series_id', how='left')
 
     # adjust date format
     df_concat['date'] = pd.to_datetime(df_concat['date'], format='%d/%m/%Y')
