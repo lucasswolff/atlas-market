@@ -1,10 +1,10 @@
-
 import logging
 from datetime import datetime, date, timedelta
 from pathlib import Path
 import argparse
 import pandas as pd
 import yfinance as yf
+from utils.ingestion_utils import get_start_date_asset
 
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
@@ -40,32 +40,6 @@ def parse_args():
 def load_assets(df: pd.DataFrame) -> list[str]:
     """Read assets from a file"""
     return df['asset'].dropna().to_list()
-
-def get_start_date_asset(assets: list) -> dict: 
-    """ Get min date for each asset """
-    df_hist = pd.read_parquet(DATA_PATH)
-
-    if not df_hist[df_hist['provider'] == 'yfinance'].empty:
-        df_hist = df_hist[df_hist['provider'] == 'yfinance']
-
-        min_start_date = df_hist['market_date'].min().strftime("%Y-%m-%d")
-
-        df_hist = df_hist[df_hist['asset'].isin(assets)]
-
-        start_date_series = df_hist.groupby('asset')['market_date'].max() + timedelta(days=1)
-        start_date_series = start_date_series.dt.strftime("%Y-%m-%d")
-        start_date_dict = start_date_series.to_dict()
-
-    else: 
-        start_date_dict = {}
-        min_start_date = DATA_START_DATE
-
-    for asset in assets:
-        if asset not in start_date_dict:
-            start_date_dict[asset] = min_start_date
-   
-    return start_date_dict
-
 
 def main() -> None:
 
@@ -104,7 +78,16 @@ def main() -> None:
 
     # parameters for api. start_date is the min data of each asset
     end_date = date.today().isoformat()
-    start_date_dict = get_start_date_asset(assets)
+    
+    start_date_dict = get_start_date_asset(
+        DATA_PATH,
+        DATA_START_DATE,
+        provider_name='yfinance',
+        date_column='market_date',
+        asset_column='asset',
+        assets=assets,
+        date_adjustment=lambda dates: dates + timedelta(days=1),
+    )
 
     # loop through each asset and bring data. Concat with other results
     for asset in start_date_dict:

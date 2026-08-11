@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 import requests
 import argparse
 import pandas as pd
+from utils.ingestion_utils import get_start_date_asset
 
 # refatorar codigo, tem coisa tipo get_start_date_serie que estou fazendo em todos os arquivos
 
@@ -41,34 +42,6 @@ def parse_args():
     )
     return parser.parse_args()
 
-
-def get_start_date_serie(series_ids: list) -> dict: 
-    """ Get min date for each asset """
-    df_hist = pd.read_parquet(DATA_PATH)
-    
-    if not df_hist[df_hist['provider'] == 'BCB'].empty:
-        df_hist = df_hist[df_hist['provider'] == 'BCB']
-
-        min_start_date = df_hist['date'].min().strftime("%Y-%m-%d")
-
-        start_date_series = (
-            df_hist.groupby("series_id")["date"].max()
-            - pd.DateOffset(months=2)
-        ).dt.to_period("M").dt.to_timestamp()
-        start_date_series = start_date_series.dt.strftime("%Y-%m-%d")
-        start_date_dict = start_date_series.to_dict()
-
-    else: 
-        start_date_dict = {}
-        min_start_date = DATA_START_DATE
-
-    for series_id in series_ids:
-        if series_id not in start_date_dict:
-            start_date_dict[series_id] = min_start_date
-   
-    return start_date_dict
-
-
 def main() -> None:
     # get assets list
     df_macro = pd.read_csv(MACRO_MAPPING_FILE) 
@@ -90,7 +63,16 @@ def main() -> None:
 
     # parameters for api. start_date is the min data of each asset
     end_date = datetime.today()
-    start_date_dict = get_start_date_serie(series_ids_list)
+
+    start_date_dict = get_start_date_asset(
+        DATA_PATH,
+        DATA_START_DATE,
+        provider_name='BCB',
+        date_column='date',
+        asset_column='series_id',
+        assets=series_ids_list,
+        date_adjustment=lambda dates: (dates - pd.DateOffset(months=2)).dt.to_period("M").dt.to_timestamp(),
+    )
 
     # loop through each serie and bring data. Concat with other results
     for series_id in start_date_dict:

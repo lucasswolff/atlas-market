@@ -10,6 +10,7 @@ import argparse
 import pandas as pd
 from twelvedata import TDClient
 from twelvedata.exceptions import BadRequestError
+from utils.ingestion_utils import get_start_date_asset
 
 # --- Configuration -----------------------------------------------------------
 ASSETS_LIST_FILE = Path("ingestion/assets_to_ingest.csv")
@@ -49,31 +50,6 @@ def parse_args():
 def load_assets(df: pd.DataFrame) -> list[str]:
     """Read assets from a file"""
     return df['asset'].dropna().to_list()
-
-def get_start_date_asset(assets: list) -> dict: 
-    """ Get min date for each asset """
-    df_hist = pd.read_parquet(DATA_PATH)
-
-    if not df_hist[df_hist['provider'] == 'twelve_data'].empty:
-        df_hist = df_hist[df_hist['provider'] == 'twelve_data']
-
-        min_start_date = df_hist['market_date'].min().strftime("%Y-%m-%d")
-
-        df_hist = df_hist[df_hist['asset'].isin(assets)]
-
-        start_date_series = df_hist.groupby('asset')['market_date'].max() + timedelta(days=1)
-        start_date_series = start_date_series.dt.strftime("%Y-%m-%d")
-        start_date_dict = start_date_series.to_dict()
-
-    else: 
-        start_date_dict = {}
-        min_start_date = DATA_START_DATE
-
-    for asset in assets:
-        if asset not in start_date_dict:
-            start_date_dict[asset] = min_start_date
-   
-    return start_date_dict
 
 def sleep_api_call(max_api_calls_per_minute, datetime_minute, count_api_calls_minute):
     """ Sleep if max api calls limit per minute has been reached """
@@ -142,7 +118,16 @@ def main() -> None:
 
     # parameters for api. start_date is the min data of each asset
     end_date_datetime = date.today()
-    start_date_dict = get_start_date_asset(assets)
+
+    start_date_dict = get_start_date_asset(
+        DATA_PATH,
+        DATA_START_DATE,
+        provider_name='twelve_data',
+        date_column='market_date',
+        asset_column='asset',
+        assets=assets,
+        date_adjustment=lambda dates: dates + timedelta(days=1),
+    )
 
     count_api_calls_minute = 0
     datetime_minute = datetime.now().minute
