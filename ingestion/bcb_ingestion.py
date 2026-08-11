@@ -9,8 +9,6 @@ import argparse
 import pandas as pd
 from utils.ingestion_utils import get_start_date_asset
 
-# refatorar codigo, tem coisa tipo get_start_date_serie que estou fazendo em todos os arquivos
-
 SERIES_IDS = {
     "selic": 432, # returns daily time series
     "ipca": 433,  # returns monthly
