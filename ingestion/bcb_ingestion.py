@@ -8,7 +8,7 @@ import requests
 import argparse
 import pandas as pd
 
-# adicionar macro mapping nos dois (FRED e BCB)
+# refatorar codigo, tem coisa tipo get_start_date_serie que estou fazendo em todos os arquivos
 
 SERIES_IDS = {
     "selic": 432, # returns daily time series
@@ -45,10 +45,10 @@ def parse_args():
 def get_start_date_serie(series_ids: list) -> dict: 
     """ Get min date for each asset """
     df_hist = pd.read_parquet(DATA_PATH)
+    
+    if not df_hist[df_hist['provider'] == 'BCB'].empty:
+        df_hist = df_hist[df_hist['provider'] == 'BCB']
 
-    df_hist = df_hist[df_hist['provider'] == 'BCB']
-
-    if not df_hist.empty:
         min_start_date = df_hist['date'].min().strftime("%Y-%m-%d")
 
         start_date_series = (

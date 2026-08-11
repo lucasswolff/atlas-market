@@ -45,9 +45,9 @@ def get_start_date_asset(assets: list) -> dict:
     """ Get min date for each asset """
     df_hist = pd.read_parquet(DATA_PATH)
 
-    df_hist = df_hist[df_hist['provider'] == 'yfinance']
+    if not df_hist[df_hist['provider'] == 'yfinance'].empty:
+        df_hist = df_hist[df_hist['provider'] == 'yfinance']
 
-    if not df_hist.empty:
         min_start_date = df_hist['market_date'].min().strftime("%Y-%m-%d")
 
         df_hist = df_hist[df_hist['asset'].isin(assets)]

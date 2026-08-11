@@ -40,9 +40,9 @@ def get_start_date_serie(series_ids: list) -> dict:
     """ Get min date for each asset """
     df_hist = pd.read_parquet(DATA_PATH)
 
-    df_hist = df_hist[df_hist['provider'] == 'FRED']
+    if not df_hist[df_hist['provider'] == 'FRED'].empty:
+        df_hist = df_hist[df_hist['provider'] == 'FRED']
 
-    if not df_hist.empty:
         min_start_date = df_hist['date'].min().strftime("%Y-%m-%d")
 
         start_date_series = (
@@ -127,7 +127,7 @@ def main() -> None:
         df = df.reset_index()
         df.insert(0, 'series_id', series_id)
 
-        df = df[['series_id','date','value','realtime_start','realtime_end']]
+        df = df[['series_id','date','value']]
 
         df = df.sort_values('date')
 
