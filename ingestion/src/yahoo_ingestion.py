@@ -4,12 +4,20 @@ from pathlib import Path
 import argparse
 import pandas as pd
 import yfinance as yf
-from utils.ingestion_utils import get_start_date_asset
+from utils.ingestion_utils import *
+
+# mudar os outros 3 arquivos para fazer a mesma logica desse: 
+    # df_market (ou macro) = read_parquet_from_s3(bucket=S3_BUCKET, prefix=S3_OUTPUT_PREFIX)
+    # mudar start_date_dict
+    # write_parquet_to_s3(df_concat, S3_BUCKET, S3_OUTPUT_PREFIX, ['ingestion_date'])
+    # csv vão ficar no docker
 
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
 ASSETS_LIST_FILE = Path("ingestion/assets_to_ingest.csv")
-DATA_PATH = Path("data/market")
+
+S3_BUCKET = 'atlas-market'
+S3_OUTPUT_PREFIX = 'ingestion/market'
 
 DATA_START_DATE = '1985-01-01'
 
@@ -78,9 +86,11 @@ def main() -> None:
 
     # parameters for api. start_date is the min data of each asset
     end_date = date.today().isoformat()
+
+    df_market = read_parquet_from_s3(bucket=S3_BUCKET, prefix=S3_OUTPUT_PREFIX)
     
     start_date_dict = get_start_date_asset(
-        DATA_PATH,
+        df_market,
         DATA_START_DATE,
         provider_name='yfinance',
         date_column='market_date',
@@ -154,9 +164,7 @@ def main() -> None:
     df_concat['ingestion_date'] = date.today().isoformat() 
 
     # save data
-    DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
-    logger.info("Downloaded %d rows. Saving to %s", len(df_concat), DATA_PATH)
-    df_concat.to_parquet(path=DATA_PATH, partition_cols=['ingestion_date'])  
+    write_parquet_to_s3(df_concat, S3_BUCKET, S3_OUTPUT_PREFIX, ['ingestion_date'])
     logger.info("Done.")
 
 if __name__ == "__main__":

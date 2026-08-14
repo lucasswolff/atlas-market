@@ -7,15 +7,17 @@ from dotenv import load_dotenv
 import requests
 import argparse
 import pandas as pd
-from utils.ingestion_utils import get_start_date_asset
+from utils.ingestion_utils import *
 
 SERIES_IDS = {
     "selic": 432, # returns daily time series
     "ipca": 433,  # returns monthly
 }
 
-DATA_PATH = Path("data/macro")
 MACRO_MAPPING_FILE = Path("ingestion/macro_mapping.csv")
+
+S3_BUCKET = 'atlas-market'
+S3_OUTPUT_PREFIX = 'ingestion/macro'
 
 DATA_START_DATE = '2000-01-01'
 
@@ -62,8 +64,10 @@ def main() -> None:
     # parameters for api. start_date is the min data of each asset
     end_date = datetime.today()
 
+    df_macro = read_parquet_from_s3(bucket=S3_BUCKET, prefix=S3_OUTPUT_PREFIX)
+
     start_date_dict = get_start_date_asset(
-        DATA_PATH,
+        df_macro,
         DATA_START_DATE,
         provider_name='BCB',
         date_column='date',
@@ -146,9 +150,7 @@ def main() -> None:
     df_concat['ingestion_date'] = date.today().isoformat() 
 
     # save data
-    DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
-    logger.info("Downloaded %d rows. Saving to %s", len(df_concat), DATA_PATH)
-    df_concat.to_parquet(path=DATA_PATH, partition_cols=['ingestion_date'])  
+    write_parquet_to_s3(df_concat, S3_BUCKET, S3_OUTPUT_PREFIX, ['ingestion_date'])  
     logger.info("Done.")
 
 if __name__ == "__main__":
