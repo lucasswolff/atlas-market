@@ -6,12 +6,6 @@ import pandas as pd
 import yfinance as yf
 from utils.ingestion_utils import *
 
-# mudar os outros 3 arquivos para fazer a mesma logica desse: 
-    # df_market (ou macro) = read_parquet_from_s3(bucket=S3_BUCKET, prefix=S3_OUTPUT_PREFIX)
-    # mudar start_date_dict
-    # write_parquet_to_s3(df_concat, S3_BUCKET, S3_OUTPUT_PREFIX, ['ingestion_date'])
-    # csv vão ficar no docker
-
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
 ASSETS_LIST_FILE = Path("ingestion/assets_to_ingest.csv")

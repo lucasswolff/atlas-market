@@ -44,8 +44,8 @@ def parse_args():
 
 def main() -> None:
     # get assets list
-    df_macro = pd.read_csv(MACRO_MAPPING_FILE) 
-    df_macro = df_macro[df_macro['provider'] == 'BCB']
+    df_macro_mapping = pd.read_csv(MACRO_MAPPING_FILE) 
+    df_macro_mapping = df_macro_mapping[df_macro_mapping['provider'] == 'BCB']
 
     # read arguments
     args = parse_args()
@@ -142,7 +142,7 @@ def main() -> None:
 
     df_concat["series_id"] = df_concat["series_id"].astype(str)
 
-    df_concat = pd.merge(df_concat, df_macro, on='series_id', how='left')
+    df_concat = pd.merge(df_concat, df_macro_mapping, on='series_id', how='left')
 
     # adjust date format
     df_concat['date'] = pd.to_datetime(df_concat['date'], format='%d/%m/%Y')
