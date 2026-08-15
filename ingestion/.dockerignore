@@ -1,0 +1,22 @@
+# Secrets — never bake credentials into an image layer
+.env
+.env.*
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Local virtualenvs
+venv/
+.venv/
+
+# Docs and local notes (not needed at runtime)
+README.md
+notes.md
+
+# Docker's own files
+Dockerfile
+.dockerignore
