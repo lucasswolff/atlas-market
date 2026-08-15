@@ -10,7 +10,7 @@ import argparse
 import pandas as pd
 from twelvedata import TDClient
 from twelvedata.exceptions import BadRequestError
-from utils.ingestion_utils import *
+from .utils.ingestion_utils import *
 
 # --- Configuration -----------------------------------------------------------
 ASSETS_LIST_FILE = Path("ingestion/assets_to_ingest.csv")
@@ -31,7 +31,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-def parse_args():
+def parse_args(args):
     """ Read function arguments """
     parser = argparse.ArgumentParser()
 
@@ -47,7 +47,7 @@ def parse_args():
         help="Backfill these specific assets instead of reading assets_to_ingest.csv"
              "(e.g. --backfill --assets AAPL MSFT). Use with --backfill.",
     )
-    return parser.parse_args()
+    return parser.parse_args(args)
 
 def load_assets(df: pd.DataFrame) -> list[str]:
     """Read assets from a file"""
@@ -66,7 +66,7 @@ def sleep_api_call(max_api_calls_per_minute, datetime_minute, count_api_calls_mi
         next_minute = (now + timedelta(minutes=1)).replace(second=0, microsecond=0)
         sleep_seconds = (next_minute - now).total_seconds()
 
-        print(f"Sleeping for {sleep_seconds:.2f} seconds") # remover
+        logger.info("Sleeping for %.2f seconds", sleep_seconds)
         time.sleep(sleep_seconds)
 
         count_api_calls_minute = 0
@@ -75,7 +75,7 @@ def sleep_api_call(max_api_calls_per_minute, datetime_minute, count_api_calls_mi
     return datetime_minute, count_api_calls_minute
 
 
-def main() -> None:
+def main(args) -> None:
     # connect to Twelve Data
     load_dotenv()
     api_key = os.getenv("TWELVE_DATA_API_KEY")
@@ -89,7 +89,7 @@ def main() -> None:
     df_assets = df_assets[df_assets['provider'] == 'twelve_data']
     
     # read arguments
-    args = parse_args()
+    args = parse_args(args)
     if args.backfill:
         logger.info("Running in backfill mode.")
         backfill_ind = True

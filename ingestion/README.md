@@ -1,0 +1,30 @@
+# Ingestion
+
+## Running locally with Docker
+
+Build:
+
+```
+docker build -t market-ingestion .
+```
+
+Run a pipeline (`yahoo`, `fred`, `bcb`, or `twelvedata`), passing AWS credentials via an env file so they never get baked into the image:
+
+```
+docker run --rm --env-file .env market-ingestion yahoo
+```
+
+`.env` (in this directory, gitignored) should contain:
+
+```
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+AWS_DEFAULT_REGION=us-east-1
+```
+
+Extra arguments after the pipeline name are forwarded to that pipeline's CLI, e.g.:
+
+```
+docker run --rm --env-file .env market-ingestion yahoo --backfill
+docker run --rm --env-file .env market-ingestion yahoo --backfill --assets AAPL MSFT
+```

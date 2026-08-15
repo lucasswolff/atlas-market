@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 import requests
 import argparse
 import pandas as pd
-from utils.ingestion_utils import *
+from .utils.ingestion_utils import *
 
 # CPIAUCSL: US Consumer Price Index (US CPI)
 # EFFR: Effective Federal Funds Rate. Daily and represents the effective overnight federal funds rate.
@@ -27,7 +27,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-def parse_args():
+def parse_args(args):
     """ Read function arguments """
     parser = argparse.ArgumentParser()
 
@@ -36,9 +36,9 @@ def parse_args():
         action="store_true",
         help="Run a full backfill instead of an incremental load.",
     )
-    return parser.parse_args()
+    return parser.parse_args(args)
 
-def main() -> None:
+def main(args) -> None:
 
     # get assets list
     df_macro_mapping = pd.read_csv(MACRO_MAPPING_FILE) 
@@ -48,7 +48,7 @@ def main() -> None:
     api_key = os.getenv("FRED_API_KEY")  
 
     # read arguments
-    args = parse_args()
+    args = parse_args(args)
     if args.backfill:
         logger.info("Running in backfill mode.")
         backfill_ind = True

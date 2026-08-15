@@ -4,7 +4,7 @@ from pathlib import Path
 import argparse
 import pandas as pd
 import yfinance as yf
-from utils.ingestion_utils import *
+from .utils.ingestion_utils import *
 
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
@@ -21,7 +21,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-def parse_args():
+def parse_args(args):
     """ Read function arguments """
     parser = argparse.ArgumentParser()
 
@@ -37,20 +37,20 @@ def parse_args():
         help="Backfill these specific assets instead of reading assets_to_ingest.csv"
              "(e.g. --backfill --assets AAPL MSFT). Use with --backfill.",
     )
-    return parser.parse_args()
+    return parser.parse_args(args)
 
 def load_assets(df: pd.DataFrame) -> list[str]:
     """Read assets from a file"""
     return df['asset'].dropna().to_list()
 
-def main() -> None:
+def main(args) -> None:
 
     # get assets list
     df_assets = pd.read_csv(ASSETS_LIST_FILE) 
     df_assets = df_assets[df_assets['provider'] == 'yfinance']
     
     # read arguments
-    args = parse_args()
+    args = parse_args(args)
     if args.backfill:
         logger.info("Running in backfill mode.")
         backfill_ind = True
