@@ -28,3 +28,9 @@ Extra arguments after the pipeline name are forwarded to that pipeline's CLI, e.
 docker run --rm --env-file .env market-ingestion yahoo --backfill
 docker run --rm --env-file .env market-ingestion yahoo --backfill --assets AAPL MSFT
 ```
+
+By default, data is saved under the `dev/` prefix in S3. Pass `--prod` to save under `prod/` instead:
+
+```
+docker run --rm --env-file .env market-ingestion yahoo --prod
+```

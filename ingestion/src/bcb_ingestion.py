@@ -36,6 +36,11 @@ def parse_args(args):
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
+            "--prod",
+            action="store_true",
+            help="Save files to prod/ prefix instead of dev/.",
+    )
+    parser.add_argument(
         "--backfill",
         action="store_true",
         help="Run a full backfill instead of an incremental load.",
@@ -49,6 +54,14 @@ def main(args) -> None:
 
     # read arguments
     args = parse_args(args)
+
+    if args.prod:
+        logger.info("Saving to prod.")
+        s3_prefix = 'prod/' + S3_OUTPUT_PREFIX
+    else:
+        logger.info("Saving to dev")
+        s3_prefix = 'dev/' + S3_OUTPUT_PREFIX
+
     if args.backfill:
         logger.info("Running in backfill mode.")
         backfill_ind = True
@@ -64,7 +77,7 @@ def main(args) -> None:
     # parameters for api. start_date is the min data of each asset
     end_date = datetime.today()
 
-    df_macro = read_parquet_from_s3(bucket=S3_BUCKET, prefix=S3_OUTPUT_PREFIX)
+    df_macro = read_parquet_from_s3(bucket=S3_BUCKET, prefix=s3_prefix)
 
     start_date_dict = get_start_date_asset(
         df_macro,
@@ -150,7 +163,7 @@ def main(args) -> None:
     df_concat['ingestion_date'] = date.today().isoformat() 
 
     # save data
-    write_parquet_to_s3(df_concat, S3_BUCKET, S3_OUTPUT_PREFIX, ['ingestion_date'])  
+    write_parquet_to_s3(df_concat, S3_BUCKET, s3_prefix, ['ingestion_date'])  
     logger.info("Done.")
 
 if __name__ == "__main__":
