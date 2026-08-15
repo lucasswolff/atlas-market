@@ -14,7 +14,7 @@ SERIES_IDS = {
     "ipca": 433,  # returns monthly
 }
 
-MACRO_MAPPING_FILE = Path("ingestion/macro_mapping.csv")
+MACRO_MAPPING_FILE = Path("ingestion/config/macro_mapping.csv")
 
 S3_BUCKET = 'atlas-market'
 S3_OUTPUT_PREFIX = 'ingestion/macro'

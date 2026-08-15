@@ -8,7 +8,7 @@ from .utils.ingestion_utils import *
 
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
-ASSETS_LIST_FILE = Path("ingestion/assets_to_ingest.csv")
+ASSETS_LIST_FILE = Path("ingestion/config/assets_to_ingest.csv")
 
 S3_BUCKET = 'atlas-market'
 S3_OUTPUT_PREFIX = 'ingestion/market'

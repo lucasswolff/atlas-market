@@ -12,7 +12,7 @@ from .utils.ingestion_utils import *
 # EFFR: Effective Federal Funds Rate. Daily and represents the effective overnight federal funds rate.
 SERIES_IDS = ['CPIAUCSL','EFFR']
 
-MACRO_MAPPING_FILE = Path("ingestion/macro_mapping.csv")
+MACRO_MAPPING_FILE = Path("ingestion/config/macro_mapping.csv")
 
 S3_BUCKET = 'atlas-market'
 S3_OUTPUT_PREFIX = 'ingestion/macro'
