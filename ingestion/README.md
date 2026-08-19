@@ -8,7 +8,7 @@ Build:
 docker build -t market-ingestion .
 ```
 
-Run a pipeline (`yahoo`, `fred`, `bcb`, or `twelvedata`), passing AWS credentials via an env file so they never get baked into the image:
+Run a pipeline (`yahoo`, `fred`, `bcb`, or `twelve_data`), passing AWS credentials via an env file so they never get baked into the image:
 
 ```
 docker run --rm --env-file .env market-ingestion yahoo
@@ -20,6 +20,8 @@ docker run --rm --env-file .env market-ingestion yahoo
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 AWS_DEFAULT_REGION=us-east-1
+TWELVE_DATA_API_KEY=...
+FRED_API_KEY=...
 ```
 
 Extra arguments after the pipeline name are forwarded to that pipeline's CLI, e.g.:
