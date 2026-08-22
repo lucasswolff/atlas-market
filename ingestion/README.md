@@ -47,7 +47,61 @@ So `--assets AAPL` fails on the `yahoo` pipeline if AAPL's provider is
 "Passed assets not found in ...", but the real cause is usually
 "not configured for *this* provider".
 
-## Running on AWS
+## Running on AWS (one-off Fargate task)
 
-See [../docs/fargate_ingestion_setup.md](../docs/fargate_ingestion_setup.md) for
-running the ECR image as a one-off Fargate task.
+CI pushes the image to ECR on every change under `ingestion/`, and the ECS task
+definition points at `:latest` — so a task always runs the newest build.
+
+Run from the repo root. The IDs come from Terraform outputs rather than being
+pasted, because a rebuilt security group gets a new ID:
+
+```bash
+SUBNETS=$(terraform -chdir=infrastructure output -json task_subnet_ids | tr -d '[]" \n')
+SG=$(terraform -chdir=infrastructure output -raw task_security_group_id)
+
+aws --profile atlas-admin ecs run-task \
+  --cluster $(terraform -chdir=infrastructure output -raw cluster_name) \
+  --task-definition $(terraform -chdir=infrastructure output -raw task_definition_family) \
+  --launch-type FARGATE \
+  --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SG],assignPublicIp=ENABLED}" \
+  --overrides '{"containerOverrides":[{"name":"ingestion","command":["yahoo","--backfill","--assets","AAPL"]}]}' \
+  --no-cli-pager
+```
+
+The `command` array is exactly what you'd pass to `docker run` locally — one
+element per argument, no shell quoting. Other pipelines, same task definition:
+
+```bash
+# "command":["fred"]
+# "command":["bcb","--prod"]
+# "command":["twelve_data","--backfill","--assets","XOM"]
+```
+
+`assignPublicIp=ENABLED` is required: without it the task has no route to ECR or
+the provider APIs, and it dies with a misleading
+`ResourceInitializationError: unable to pull secrets or registry auth`.
+
+Nothing needs to be shut down. The container exits when `python -m ingestion`
+returns, the task moves to `STOPPED`, and Fargate bills only for the seconds it
+ran.
+
+### Watching it
+
+```bash
+aws --profile atlas-admin logs tail /ecs/atlas-market-ingestion --follow
+```
+
+Exit code and stop reason (only available for about an hour after the task
+stops — the logs last 30 days):
+
+```bash
+aws --profile atlas-admin ecs describe-tasks \
+  --cluster atlas-market --tasks <task-id> --no-cli-pager \
+  --query 'tasks[0].{status:lastStatus,exit:containers[0].exitCode,reason:stoppedReason,cmd:overrides.containerOverrides[0].command}'
+```
+
+### More
+
+- [../docs/fargate_ingestion_setup.md](../docs/fargate_ingestion_setup.md) — how
+  the infrastructure was built, step by step, and why each piece exists
+- [../infrastructure/](../infrastructure/) — the Terraform that now owns it
