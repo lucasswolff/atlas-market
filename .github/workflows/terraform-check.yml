@@ -1,0 +1,36 @@
+name: Terraform Check
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'infrastructure/**'
+      - '.github/workflows/terraform-check.yml'
+  pull_request:
+    paths:
+      - 'infrastructure/**'
+      - '.github/workflows/terraform-check.yml'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: infrastructure
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.9
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      - name: Init without backend
+        run: terraform init -backend=false
+
+      - name: Validate configuration
+        run: terraform validate
