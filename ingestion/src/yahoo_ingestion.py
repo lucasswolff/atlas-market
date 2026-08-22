@@ -9,6 +9,7 @@ from .utils.ingestion_utils import *
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
 ASSETS_LIST_FILE = Path("ingestion/config/assets_to_ingest.csv")
+PROVIDER = 'yfinance'
 
 S3_BUCKET = 'atlas-market'
 S3_OUTPUT_PREFIX = 'ingestion/market'
@@ -52,7 +53,7 @@ def main(args) -> None:
 
     # get assets list
     df_assets = pd.read_csv(ASSETS_LIST_FILE) 
-    df_assets = df_assets[df_assets['provider'] == 'yfinance']
+    df_assets = df_assets[df_assets['provider'] == PROVIDER]
     
     # read arguments
     args = parse_args(args)
@@ -77,8 +78,12 @@ def main(args) -> None:
         assets = assets_list
     else: 
         assets = args.assets
-        if not set(assets).issubset(assets_list):
-            raise RuntimeError(f"Passed assets not found in {ASSETS_LIST_FILE}. Please add to the list along with its asset type")
+        missing = sorted(set(assets) - set(assets_list))
+        if missing:
+            raise RuntimeError(
+                f"Assets not configured for provider '{PROVIDER}': {', '.join(missing)}. "
+                f"Check the provider column in {ASSETS_LIST_FILE}."
+            )
 
     if not assets:
         raise RuntimeError(f"No assets found in {ASSETS_LIST_FILE}.")
@@ -99,7 +104,7 @@ def main(args) -> None:
     start_date_dict = get_start_date_asset(
         df_market,
         DATA_START_DATE,
-        provider_name='yfinance',
+        provider_name=PROVIDER,
         date_column='market_date',
         asset_column='asset',
         assets=assets,
