@@ -73,7 +73,6 @@ profiles.yml
 *.tfstate
 *.tfstate.*
 .terraform/
-.terraform.lock.hcl
 
 # Terraform variable files
 *.tfvars

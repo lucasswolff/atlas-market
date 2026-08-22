@@ -11,6 +11,25 @@ Each step below has three parts:
 
 Account: `879381285271` · Region: `us-east-1` · ECR repo: `atlas_market_ingestion`
 
+> **These resources are now managed by Terraform in [`../infrastructure/`](../infrastructure/).**
+>
+> Steps 1–6 below describe how they were originally built by hand, and are kept
+> because the *why* sections explain what the HCL is doing. But
+> `infrastructure/` is the source of truth — change resources there, not in the
+> console, or the next `terraform plan` will show drift and try to undo you.
+>
+> Two names changed when Terraform took over:
+>
+> | Was (hand-built) | Now (Terraform) |
+> |---|---|
+> | `ecsTaskExecutionRole` | `atlas-market-ingestion-execution-role` |
+> | `atlas-market-ingestion-task-rolePolicy` | `S3ReadWriteAtlasMarket` |
+>
+> Two things are deliberately **not** in Terraform: the SSM parameters (their
+> values would land in `terraform.tfstate` in plaintext — only their ARNs are
+> referenced) and `run-task` in Step 7 (an action, not infrastructure — Airflow
+> owns it).
+
 ---
 
 ## Cost model (read this first)
@@ -574,19 +593,28 @@ task goes to `STOPPED`, and billing stops there.
 
 ### CLI
 
+Ask Terraform for the IDs rather than pasting them — a rebuilt security group
+gets a new ID, and a mistyped subnet gives you `InvalidSubnetID.NotFound`:
+
 ```bash
+cd infrastructure
+
+SUBNETS=$(terraform output -json task_subnet_ids | tr -d '[]" \n')
+SG=$(terraform output -raw task_security_group_id)
+
 aws --profile atlas-admin ecs run-task \
-  --cluster atlas-market \
-  --task-definition atlas-market-ingestion \
+  --cluster $(terraform output -raw cluster_name) \
+  --task-definition $(terraform output -raw task_definition_family) \
   --launch-type FARGATE \
-  --network-configuration 'awsvpcConfiguration={subnets=[subnet-xxxx],securityGroups=[sg-xxxx],assignPublicIp=ENABLED}' \
-  --overrides '{"containerOverrides":[{"name":"ingestion","command":["yahoo","--backfill","--assets","AAPL"]}]}'
+  --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SG],assignPublicIp=ENABLED}" \
+  --overrides '{"containerOverrides":[{"name":"ingestion","command":["yahoo","--backfill","--assets","AAPL"]}]}' \
+  --no-cli-pager
 ```
 
 Other pipelines, same task definition:
 
 ```bash
-# ...","command":["twelvedata","--backfill","--assets","XOM"]}]}'
+# ...","command":["twelve_data","--backfill","--assets","XOM"]}]}'
 # ...","command":["fred"]}]}'
 # ...","command":["bcb","--prod"]}]}'
 ```
@@ -636,6 +664,82 @@ aws --profile atlas-admin ecs describe-tasks --cluster atlas-market --tasks <tas
 ```
 
 ---
+
+## Terraform
+
+`infrastructure/` is a single root module. Every command runs from that
+directory — Terraform reads all `.tf` files there, and nothing above or below it.
+
+```bash
+cd infrastructure
+terraform init      # download the AWS provider (once, and after version bumps)
+terraform plan      # diff: code vs state vs reality
+terraform apply     # make reality match the code
+terraform output    # the values Airflow needs
+```
+
+### Which file covers which step
+
+| Step above | File | Resources |
+|---|---|---|
+| — | `versions.tf` | Terraform + provider version pins |
+| — | `providers.tf` | AWS provider: region, `atlas-admin` profile, default tags |
+| — | `variables.tf` | region, profile, project name, bucket, task AZs |
+| — | `data.tf` | `aws_caller_identity`, `aws_region` — so no account ID is hardcoded |
+| CI | `ecr.tf` | the repository (**imported**, not created — it holds the images) |
+| Step 1 | `logs.tf` | log group + 30-day retention |
+| Step 2 | `iam.tf` | both roles, their trust policy, and their permissions |
+| Step 3 | *(none)* | parameters stay out of Terraform; only their ARNs are referenced |
+| Step 4 | `ecs.tf` | cluster |
+| Step 5 | `network.tf` | security group; VPC and subnets are `data` lookups |
+| Step 6 | `ecs.tf` | task definition |
+| Step 7 | *(none)* | Airflow calls `RunTask` |
+
+### `data` vs `resource`
+
+`resource` = Terraform owns it and will create, update, and destroy it.
+`data` = read-only lookup of something that already exists.
+
+The default VPC and its subnets are `data` because AWS created them with the
+account. Declaring them as resources would build a *second* VPC. The rule:
+**manage what you own, look up what you don't.**
+
+### The one gotcha in `network.tf`
+
+AWS gives a new security group an allow-all-outbound rule. Terraform manages
+the rule set *completely*, so omitting `egress` **deletes** that rule — and the
+task then fails to pull its image with `ResourceInitializationError`, which
+looks like a permissions problem and isn't. The explicit `egress` block is load-bearing.
+
+### Which files to commit
+
+| File | Commit? | Why |
+|---|---|---|
+| `*.tf` | yes | the configuration itself |
+| `.terraform.lock.hcl` | **yes** | pins provider *checksums* so every machine resolves identical plugins |
+| `terraform.tfstate` | **no** | can contain secrets, and concurrent edits corrupt it |
+| `.terraform/` | no | provider download cache, rebuilt by `init` |
+| `*.tfvars` | no | usually holds environment-specific or sensitive values |
+
+State currently lives on one laptop. Losing it doesn't destroy anything in AWS,
+but Terraform forgets the address→ID mapping, so every resource looks like it
+needs creating and every create collides with what's there — you'd re-import by
+hand. Moving state to an S3 bucket with a DynamoDB lock table fixes that, and is
+the next sensible piece of work.
+
+### Renaming a resource
+
+The address `type.label` is the state key, not a comment. Renaming the label
+reads as destroy-old + create-new. Use a `moved` block instead:
+
+```hcl
+moved {
+  from = aws_cloudwatch_log_group.ingestion
+  to   = aws_cloudwatch_log_group.ingestion_logs
+}
+```
+
+That rewrites the state key with zero API calls.
 
 ## What Airflow inherits later
 
