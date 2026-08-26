@@ -17,3 +17,8 @@ output "task_security_group_id" {
 output "ecr_repository_url" {
   value = aws_ecr_repository.ingestion.repository_url
 }
+
+output "snowflake_role_arn" {
+  description = "Use as STORAGE_AWS_ROLE_ARN in CREATE STORAGE INTEGRATION"
+  value       = aws_iam_role.snowflake.arn
+}
