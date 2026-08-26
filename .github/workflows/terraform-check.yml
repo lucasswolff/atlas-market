@@ -15,9 +15,13 @@ jobs:
   check:
     runs-on: ubuntu-latest
 
+    strategy:
+      matrix:
+        module: [aws, snowflake]
+
     defaults:
       run:
-        working-directory: infrastructure
+        working-directory: infrastructure/${{ matrix.module }}
 
     steps:
       - uses: actions/checkout@v4

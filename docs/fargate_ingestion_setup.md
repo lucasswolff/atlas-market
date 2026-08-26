@@ -11,11 +11,11 @@ Each step below has three parts:
 
 Account: `879381285271` · Region: `us-east-1` · ECR repo: `atlas_market_ingestion`
 
-> **These resources are now managed by Terraform in [`../infrastructure/`](../infrastructure/).**
+> **These resources are now managed by Terraform in [`../infrastructure/aws/`](../infrastructure/aws/).**
 >
 > Steps 1–6 below describe how they were originally built by hand, and are kept
 > because the *why* sections explain what the HCL is doing. But
-> `infrastructure/` is the source of truth — change resources there, not in the
+> `infrastructure/aws/` is the source of truth — change resources there, not in the
 > console, or the next `terraform plan` will show drift and try to undo you.
 >
 > Two names changed when Terraform took over:

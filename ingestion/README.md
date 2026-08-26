@@ -56,12 +56,12 @@ Run from the repo root. The IDs come from Terraform outputs rather than being
 pasted, because a rebuilt security group gets a new ID:
 
 ```bash
-SUBNETS=$(terraform -chdir=infrastructure output -json task_subnet_ids | tr -d '[]" \n')
-SG=$(terraform -chdir=infrastructure output -raw task_security_group_id)
+SUBNETS=$(terraform -chdir=infrastructure/aws output -json task_subnet_ids | tr -d '[]" \n')
+SG=$(terraform -chdir=infrastructure/aws output -raw task_security_group_id)
 
 aws --profile atlas-admin ecs run-task \
-  --cluster $(terraform -chdir=infrastructure output -raw cluster_name) \
-  --task-definition $(terraform -chdir=infrastructure output -raw task_definition_family) \
+  --cluster $(terraform -chdir=infrastructure/aws output -raw cluster_name) \
+  --task-definition $(terraform -chdir=infrastructure/aws output -raw task_definition_family) \
   --launch-type FARGATE \
   --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SG],assignPublicIp=ENABLED}" \
   --overrides '{"containerOverrides":[{"name":"ingestion","command":["yahoo","--backfill","--assets","AAPL"]}]}' \
@@ -104,4 +104,4 @@ aws --profile atlas-admin ecs describe-tasks \
 
 - [../docs/fargate_ingestion_setup.md](../docs/fargate_ingestion_setup.md) — how
   the infrastructure was built, step by step, and why each piece exists
-- [../infrastructure/](../infrastructure/) — the Terraform that now owns it
+- [../infrastructure/aws/](../infrastructure/aws/) — the Terraform that now owns it

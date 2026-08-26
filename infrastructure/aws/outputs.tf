@@ -19,6 +19,6 @@ output "ecr_repository_url" {
 }
 
 output "snowflake_role_arn" {
-  description = "Use as STORAGE_AWS_ROLE_ARN in CREATE STORAGE INTEGRATION"
+  description = "Assumed by the Snowflake storage integration (../snowflake computes the same ARN)"
   value       = aws_iam_role.snowflake.arn
 }

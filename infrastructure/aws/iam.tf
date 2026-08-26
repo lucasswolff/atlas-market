@@ -66,11 +66,10 @@ resource "aws_iam_role_policy" "task_s3" {
 
 
 # ---------- Snowflake role: assumed by Snowflake's IAM user to read the bucket ----------
-# Bootstrap: on the first apply set snowflake_iam_user_arn to your own account root
-# (arn:aws:iam::<account-id>:root) and snowflake_external_id to any placeholder.
-# Then run CREATE STORAGE INTEGRATION in Snowflake with STORAGE_AWS_ROLE_ARN = output
-# snowflake_role_arn, DESC INTEGRATION, copy STORAGE_AWS_IAM_USER_ARN / STORAGE_AWS_EXTERNAL_ID
-# into terraform.tfvars and apply again.
+# The Snowflake IAM user ARN and external ID come from the storage integration managed in
+# ../snowflake (read through terraform_remote_state in data.tf). Apply order on a fresh
+# account: snowflake first (it only needs this role's ARN, which is deterministic), then aws.
+# Before the Snowflake state exists the trust policy falls back to this account's root.
 data "aws_iam_policy_document" "snowflake_assume" {
   statement {
     effect  = "Allow"
@@ -78,13 +77,13 @@ data "aws_iam_policy_document" "snowflake_assume" {
 
     principals {
       type        = "AWS"
-      identifiers = [var.snowflake_iam_user_arn]
+      identifiers = [local.snowflake_iam_user_arn]
     }
 
     condition {
       test     = "StringEquals"
       variable = "sts:ExternalId"
-      values   = [var.snowflake_external_id]
+      values   = [local.snowflake_external_id]
     }
   }
 }
