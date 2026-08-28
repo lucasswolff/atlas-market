@@ -49,6 +49,9 @@ snowflake_credentials.json
 # Airflow
 # =========================================
 airflow/logs/
+airflow/keys/*
+!airflow/keys/.gitkeep
+airflow/config/airflow.cfg
 airflow/airflow.db
 airflow/webserver_config.py
 airflow/standalone_admin_password.txt
@@ -74,9 +77,11 @@ profiles.yml
 *.tfstate.*
 .terraform/
 
-# Terraform variable files
+# Terraform variable files (often hold secrets)
 *.tfvars
 *.tfvars.json
+# Public key only (no secrets) — must be committed so plan doesn't try to destroy the AIRFLOW user
+!infrastructure/snowflake/terraform.tfvars
 
 # Crash logs
 crash.log
