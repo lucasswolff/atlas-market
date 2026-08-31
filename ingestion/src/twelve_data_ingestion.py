@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 import argparse
 import pandas as pd
 from twelvedata import TDClient
-from twelvedata.exceptions import BadRequestError
+from twelvedata.exceptions import BadRequestError, TwelveDataError
 from .utils.ingestion_utils import *
 
 # --- Configuration -----------------------------------------------------------
@@ -59,6 +59,15 @@ def load_assets(df: pd.DataFrame) -> list[str]:
     """Read assets from a file"""
     return df['asset'].dropna().to_list()
 
+def sleep_until_next_minute():
+    """Sleep until 2s past the top of the next minute (buffer for clock skew)."""
+    now = datetime.now()
+    next_minute = (now + timedelta(minutes=1)).replace(second=2, microsecond=0)
+    sleep_seconds = (next_minute - now).total_seconds()
+    logger.info("Sleeping for %.2f seconds", sleep_seconds)
+    time.sleep(sleep_seconds)
+
+
 def sleep_api_call(max_api_calls_per_minute, datetime_minute, count_api_calls_minute):
     """ Sleep if max api calls limit per minute has been reached """
     if datetime_minute == datetime.now().minute:
@@ -69,12 +78,7 @@ def sleep_api_call(max_api_calls_per_minute, datetime_minute, count_api_calls_mi
         datetime_minute = datetime.now().minute
 
     if count_api_calls_minute >= max_api_calls_per_minute:
-        now = datetime.now()
-        next_minute = (now + timedelta(minutes=1)).replace(second=0, microsecond=0)
-        sleep_seconds = (next_minute - now).total_seconds()
-
-        logger.info("Sleeping for %.2f seconds", sleep_seconds)
-        time.sleep(sleep_seconds)
+        sleep_until_next_minute()
 
         count_api_calls_minute = 0
         datetime_minute = datetime.now().minute
@@ -193,8 +197,18 @@ def main(args) -> None:
             )
             
             try:
-                df = ts.as_pandas()        
-
+                for attempt in range(3):
+                    try:
+                        df = ts.as_pandas()
+                        break
+                    except TwelveDataError as exc:
+                        if '"code":429' not in str(exc) or attempt == 2:
+                            raise   
+                        logger.warning("Rate limited (429), attempt %d/3. %s", attempt + 1, exc)
+                        sleep_until_next_minute()
+                        count_api_calls_minute = 0
+                        datetime_minute = datetime.now().minute
+                        
             except BadRequestError as exc:
                 if "No data is available" in str(exc):
                     logger.warning(
