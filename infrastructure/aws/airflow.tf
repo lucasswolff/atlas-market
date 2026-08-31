@@ -27,6 +27,20 @@ data "aws_iam_policy_document" "airflow" {
     resources = ["arn:aws:ecs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:task/${aws_ecs_cluster.main.name}/*"]
   }
 
+  # reattach=True lists running tasks on the cluster before starting a new one
+  statement {
+    effect    = "Allow"
+    actions   = ["ecs:ListTasks"]
+    resources = ["*"]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "ecs:cluster"
+      values   = [aws_ecs_cluster.main.arn]
+    }
+  }
+
+
   # RunTask hands the two roles to the task; the caller must be allowed to pass them
   statement {
     effect    = "Allow"
