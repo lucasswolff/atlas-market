@@ -4,13 +4,10 @@ from airflow.sdk import Param
 from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
 from ingestion.assets import market_yahoo, market_twelve_data
 
-
-# ler o que o Claudinho falou, entender pq fazer assim ou se da pra fazer com um trigger
-
 with DAG(
     dag_id="copy_market_into_snowflake",
     start_date=datetime(2026, 8, 1),
-    schedule=[market_yahoo, market_twelve_data],
+    schedule=(market_yahoo | market_twelve_data),
     catchup=False,
     template_searchpath="/opt/airflow/sql",
     params={
