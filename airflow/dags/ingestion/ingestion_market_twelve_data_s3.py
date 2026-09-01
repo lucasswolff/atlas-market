@@ -3,6 +3,7 @@ from airflow import DAG
 from airflow.models import Variable
 from airflow.sdk import Param 
 from airflow.providers.amazon.aws.operators.ecs import EcsRunTaskOperator
+from ingestion.assets import market_twelve_data
 
 TASK_SUBNETS = Variable.get("atlas_task_subnets", deserialize_json=True)
 TASK_SECURITY_GROUP = [Variable.get("atlas_task_security_group")]
@@ -21,7 +22,7 @@ with DAG(
 ) as dag:
 
     run_ecs_task_market = EcsRunTaskOperator(
-        task_id="ingestion_market_twelve_data_s3",
+        task_id="run_ecs_ingestion",
         aws_conn_id="aws_default",
         cluster="atlas-market", 
         task_definition="atlas-market-ingestion",
@@ -41,6 +42,7 @@ with DAG(
                 },
             ],
         },
+        outlets=[market_twelve_data],
         reattach=True, # Prevents duplicating tasks if Airflow worker restarts
         wait_for_completion=True,
         awslogs_group="/ecs/atlas-market-ingestion",

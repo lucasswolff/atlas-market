@@ -2,8 +2,8 @@
 # AIRFLOW: service role that runs COPY INTO (needs the warehouse, the stages and write on RAW).
 locals {
   roles = {
-    ATLAS   = { table_privileges = ["SELECT"] }
-    AIRFLOW = { table_privileges = ["SELECT", "INSERT", "TRUNCATE"] }
+    ATLAS   = { table_privileges = ["SELECT"], schema_privileges = ["USAGE"] }
+    AIRFLOW = { table_privileges = ["SELECT", "INSERT", "TRUNCATE"], schema_privileges = ["USAGE", "CREATE TABLE"] }
   }
   role_env = { for pair in setproduct(keys(local.roles), keys(var.environments)) :
   "${pair[0]}_${pair[1]}" => { role = pair[0], env = pair[1] } }
@@ -59,7 +59,7 @@ resource "snowflake_grant_privileges_to_account_role" "database" {
 resource "snowflake_grant_privileges_to_account_role" "schema" {
   for_each          = local.role_env
   account_role_name = snowflake_account_role.this[each.value.role].name
-  privileges        = ["USAGE"]
+  privileges        = local.roles[each.value.role].schema_privileges
   on_schema {
     schema_name = snowflake_schema.raw[each.value.env].fully_qualified_name
   }
