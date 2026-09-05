@@ -1,0 +1,18 @@
+version: 2
+
+sources: 
+  - name: raw
+    database: "ATLAS_MARKET_{{ target.name | upper }}"
+    schema: raw
+    config:
+      loaded_at_field: INGESTION_DATETIME
+      freshness:
+        warn_after: {count: 24, period: hour}
+        error_after: {count: 48, period: hour}
+
+    tables:
+      - name: macro
+        description: "Raw table pulled from BCB and FRED API. Holds macro economic data such as inflation and interest rates"
+
+      - name: market
+        description: "Raw table pulled from Yahoo Finance and Twelve Data. Holds market data for stocks, commodities and forex"
