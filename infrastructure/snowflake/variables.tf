@@ -36,3 +36,9 @@ variable "airflow_rsa_public_key" {
   type        = string
   default     = null
 }
+
+variable "dbt_rsa_public_key" {
+  description = "Public key (PEM body without header/footer) for the DBT service user; leave null to skip creating it"
+  type        = string
+  default     = null
+}
