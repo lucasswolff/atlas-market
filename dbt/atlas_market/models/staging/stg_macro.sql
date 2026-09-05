@@ -9,7 +9,7 @@ deduped as (
 select 
     series_id::varchar as series_id,
     name::varchar as series_name,
-    type::varchar as type,
+    type::varchar as series_type,
     market::varchar as market,
     provider::varchar as provider,
     date::date as series_date,
