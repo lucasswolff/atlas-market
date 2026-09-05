@@ -1,21 +1,19 @@
 
-# version: 2
+version: 2
 
-# models:
-#   - name: my_first_dbt_model
-#     description: "A starter dbt model"
-#     columns:
-#       - name: id
-#         description: "The primary key for this table"
-#         data_tests:
-#           - unique
-#           - not_null
+models:
+  - name: stg_market
+    description: "Deduped and cast raw market table"
+    columns:
+      - name: asset
+        description: "Symbol of the asset"
+        data_tests:
+          - not_null
 
-#   - name: my_second_dbt_model
-#     description: "A starter dbt model"
-#     columns:
-#       - name: id
-#         description: "The primary key for this table"
-#         data_tests:
-#           - unique
-#           - not_null
+  - name: stg_macro
+    description: "Deduped and cast raw macro table"
+    columns:
+      - name: series_id
+        description: "ID of the series"
+        data_tests:
+          - not_null

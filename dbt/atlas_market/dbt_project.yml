@@ -35,3 +35,6 @@ models:
       +materialized: view
       +post-hook:
       - "GRANT SELECT ON {{ this }} TO ROLE ATLAS"
+      staging:
+        +materialized: view
+        +schema: STAGING

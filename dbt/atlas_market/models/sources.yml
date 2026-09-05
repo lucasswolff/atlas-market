@@ -1,6 +1,6 @@
 version: 2
 
-sources: 
+sources:
   - name: raw
     database: "ATLAS_MARKET_{{ target.name | upper }}"
     schema: raw
