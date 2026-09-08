@@ -4,11 +4,64 @@ version: 2
 models:
   - name: stg_market
     description: "Deduped and cast raw market table"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+             combination_of_columns:
+              - asset
+              - market_date
     columns:
       - name: asset
         description: "Symbol of the asset"
         data_tests:
           - not_null
+      - name: asset_type
+        description: "If the asset is an index, commodity, stock or forex rate"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['STOCK', 'COMMODITY', 'INDEX', 'FOREX']
+      - name: currency
+        description: "In currency the asset is negotiated"
+        data_tests:
+          - not_null
+      - name: market
+        description: "From which market is the assets (e.g. US)"
+        data_tests:
+          - not_null
+      - name: provider
+        description: "Source of the data"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['twelve_data', 'yfinance']
+      - name: market_date
+        description: "Trading Date"
+        data_tests:
+          - not_null
+      - name: open
+        description: "The price of the asset at the beginning of the trading period"
+      - name: low
+        description: "The lowest price reached during the trading period"
+      - name: high
+        description: "The highest price reached during the trading period"
+      - name: close
+        description: "The price of the asset at the end of the trading period"
+      - name: volume
+        description: "The total number of shares/contracts traded during the period"
+      - name: ingestion_datetime
+        description: "Datetime of the data ingestion to S3 (raw)"
+        data_tests:
+          - not_null
+
+
+
+
+
+
+
 
   - name: stg_macro
     description: "Deduped and cast raw macro table"
