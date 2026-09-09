@@ -9,10 +9,10 @@ deduped as (
 select 
     series_id::varchar as series_id,
     name::varchar as series_name,
-    type::varchar as series_type,
+    upper(type::varchar) as series_type,
     market::varchar as market,
     provider::varchar as provider,
     date::date as series_date,
-    value::float as value,
+    value::float as series_value,
     ingestion_datetime::timestamp_tz ingestion_datetime
 from deduped

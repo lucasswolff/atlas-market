@@ -11,7 +11,7 @@ select
     asset_type::varchar as asset_type,
     currency::varchar as currency,
     market::varchar as market,
-    provider::varchar as provider,
+    upper(provider::varchar) as provider,
     market_date::date as market_date,
     open::float as open,
     low::float as low,

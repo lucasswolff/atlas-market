@@ -36,7 +36,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['twelve_data', 'yfinance']
+                values: ['TWELVE_DATA', 'YFINANCE']
       - name: market_date
         description: "Trading Date"
         data_tests:
@@ -56,17 +56,49 @@ models:
         data_tests:
           - not_null
 
-
-
-
-
-
-
-
   - name: stg_macro
     description: "Deduped and cast raw macro table"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+             combination_of_columns:
+              - series_id
+              - series_date
     columns:
       - name: series_id
         description: "ID of the series"
         data_tests:
           - not_null
+      - name: series_name
+        description: "Name of the series"
+        data_tests:
+          - not_null
+      - name: series_type
+        description: "Name of the series"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['INDEX', 'PERCENTAGE']
+      - name: market
+        description: "From which market is the assets (e.g. US)"
+        data_tests:
+          - not_null
+      - name: provider
+        description: "Source of the data"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['FRED', 'BCB']
+      - name: series_date
+        description: "Date of the macro Macroeconomic observation"
+        data_tests:
+          - not_null
+      - name: series_value
+        description: "Observed value of the Macroeconomic indicator"
+      - name: ingestion_datetime
+        description: "Datetime of the data ingestion to S3 (raw)"
+        data_tests:
+          - not_null
+
