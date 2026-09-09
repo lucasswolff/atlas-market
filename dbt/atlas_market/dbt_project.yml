@@ -38,3 +38,14 @@ models:
       staging:
         +materialized: view
         +schema: STAGING
+      intermediary:
+        +materialized: view
+        +schema: INTERMEDIARY
+        
+seeds:
+  atlas_market:
+    +schema: SEEDS
+    +post-hook:
+      - "GRANT SELECT ON {{ this }} TO ROLE ATLAS"
+
+    
