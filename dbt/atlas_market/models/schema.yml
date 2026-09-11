@@ -2,6 +2,7 @@
 version: 2
 
 models:
+  ### STAGING
   - name: stg_market
     description: "Deduped and cast raw market table"
     data_tests:
@@ -12,47 +13,47 @@ models:
               - market_date
     columns:
       - name: asset
-        description: "Symbol of the asset"
+        description: "{{ doc('col_asset') }}"
         data_tests:
           - not_null
       - name: asset_type
-        description: "If the asset is an index, commodity, stock or forex rate"
+        description: "{{ doc('col_asset_type') }}"
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ['STOCK', 'COMMODITY', 'INDEX', 'FOREX']
       - name: currency
-        description: "In currency the asset is negotiated"
+        description: "Currency the asset is negotiated, as provided by the source (may be non-ISO, e.g. EU, GBp)"
         data_tests:
           - not_null
       - name: market
-        description: "From which market is the assets (e.g. US)"
+        description: "{{ doc('col_market') }}"
         data_tests:
           - not_null
       - name: provider
-        description: "Source of the data"
+        description: "{{ doc('col_provider') }}"
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ['TWELVE_DATA', 'YFINANCE']
       - name: market_date
-        description: "Trading Date"
+        description: "{{ doc('col_market_date') }}"
         data_tests:
           - not_null
       - name: open
-        description: "The price of the asset at the beginning of the trading period"
+        description: "{{ doc('col_open') }}"
       - name: low
-        description: "The lowest price reached during the trading period"
+        description: "{{ doc('col_low') }}"
       - name: high
-        description: "The highest price reached during the trading period"
+        description: "{{ doc('col_high') }}"
       - name: close
-        description: "The price of the asset at the end of the trading period"
+        description: "{{ doc('col_close') }}"
       - name: volume
-        description: "The total number of shares/contracts traded during the period"
+        description: "{{ doc('col_volume') }}"
       - name: ingestion_datetime
-        description: "Datetime of the data ingestion to S3 (raw)"
+        description: "{{ doc('col_ingestion_datetime') }}"
         data_tests:
           - not_null
 
@@ -74,18 +75,18 @@ models:
         data_tests:
           - not_null
       - name: series_type
-        description: "Name of the series"
+        description: "Type of the series"
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ['INDEX', 'PERCENTAGE']
       - name: market
-        description: "From which market is the assets (e.g. US)"
+        description: "{{ doc('col_market') }}"
         data_tests:
           - not_null
       - name: provider
-        description: "Source of the data"
+        description: "{{ doc('col_provider') }}"
         data_tests:
           - not_null
           - accepted_values:
@@ -98,7 +99,112 @@ models:
       - name: series_value
         description: "Observed value of the Macroeconomic indicator"
       - name: ingestion_datetime
-        description: "Datetime of the data ingestion to S3 (raw)"
+        description: "{{ doc('col_ingestion_datetime') }}"
         data_tests:
           - not_null
 
+  ### INTERMEDIARY
+  - name: int_market_cleaned
+    description: "Cleaned version of market data - currencies normalized, null filled"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+             combination_of_columns:
+              - asset
+              - market_date
+    columns:
+      - name: asset
+        description: "{{ doc('col_asset') }}"
+        data_tests:
+          - not_null
+      - name: asset_type
+        description: "{{ doc('col_asset_type') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['STOCK', 'COMMODITY', 'INDEX', 'FOREX']
+      - name: currency
+        description: "{{ doc('col_currency') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['USD', 'EUR', 'GBP', 'BRL']
+      - name: market
+        description: "{{ doc('col_market') }}"
+        data_tests:
+          - not_null
+      - name: provider
+        description: "{{ doc('col_provider') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['TWELVE_DATA', 'YFINANCE']
+      - name: market_date
+        description: "{{ doc('col_market_date') }}"
+        data_tests:
+          - not_null
+      - name: open
+        description: "{{ doc('col_open') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: low
+        description: "{{ doc('col_low') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: high
+        description: "{{ doc('col_high') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: close
+        description: "{{ doc('col_close') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: volume
+        description: "{{ doc('col_volume') }}"
+      - name: ingestion_datetime
+        description: "{{ doc('col_ingestion_datetime') }}"
+        data_tests:
+          - not_null
+
+
+seeds:
+  - name: currency_normalization
+    columns:
+      - name: raw_currency
+        description: "Reference of the currency in the raw data - join key"
+        data_tests:
+          - not_null
+      - name: currency
+        description: "Normalized name of the currency (ISO-4217)"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['USD', 'EUR', 'GBP', 'BRL']
+      - name: price_multiplier
+        description: "Multipler of price to normalize currency"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false  # strictly greater than zero (> 0)

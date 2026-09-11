@@ -1,0 +1,23 @@
+{% docs col_asset %}Symbol of the asset{% enddocs %}
+
+{% docs col_asset_type %}If the asset is an index, commodity, stock or forex rate{% enddocs %}
+
+{% docs col_currency %}ISO-4217 currency the asset is negotiated{% enddocs %}
+
+{% docs col_market %}From which market is the assets (e.g. US){% enddocs %}
+
+{% docs col_provider %}Source of the data{% enddocs %}
+
+{% docs col_market_date %}Trading Date{% enddocs %}
+
+{% docs col_open %}The price of the asset at the beginning of the trading period{% enddocs %}
+
+{% docs col_low %}The lowest price reached during the trading period{% enddocs %}
+
+{% docs col_high %}The highest price reached during the trading period{% enddocs %}
+
+{% docs col_close %}The price of the asset at the end of the trading period{% enddocs %}
+
+{% docs col_volume %}The total number of shares/contracts traded during the period{% enddocs %}
+
+{% docs col_ingestion_datetime %}Datetime of the data ingestion to S3 (raw){% enddocs %}
