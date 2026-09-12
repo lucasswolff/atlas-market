@@ -112,6 +112,32 @@ models:
              combination_of_columns:
               - asset
               - market_date
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "high >= greatest(open, close, low)"
+          config:
+            severity: warn
+            warn_if: ">3000" # ~2100 known-bad source rows: yfinance futures rolls + split adjustments
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "low <= least(open, close, high)"
+          config:
+            severity: warn
+            warn_if: ">3000" # ~2100 known-bad source rows: yfinance futures rolls + split adjustments
+      - dbt_utils.expression_is_true:
+          name: ohlc_high_coherent_non_yfinance
+          arguments:
+            expression: "high >= greatest(open, close, low)"
+          config:
+            
+            where: "provider <> 'YFINANCE'"
+      - dbt_utils.expression_is_true:
+          name: ohlc_low_coherent_non_yfinance
+          arguments:
+            expression: "low <= least(open, close, high)"
+          config:
+            where: "provider <> 'YFINANCE'"
+
     columns:
       - name: asset
         description: "{{ doc('col_asset') }}"
@@ -180,10 +206,20 @@ models:
                 inclusive: false
       - name: volume
         description: "{{ doc('col_volume') }}"
+        data_tests:
+          - not_null
+      - name: is_price_imputed
+        description: "If price was inputed to replace null or negatives"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
       - name: ingestion_datetime
         description: "{{ doc('col_ingestion_datetime') }}"
         data_tests:
           - not_null
+    
 
 
 seeds:
