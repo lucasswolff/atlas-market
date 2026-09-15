@@ -183,7 +183,7 @@ def main(args) -> None:
             end_date_datetime_chunk = min(end_date_datetime_chunk, end_date_datetime)
             
             logger.info(
-                "Ingesting data from %s to %s. Stock: %s",
+                "Ingesting data from %s to %s. Ticker: %s",
                 start_date_datetime_chunk, end_date_datetime_chunk, asset,
             )
 

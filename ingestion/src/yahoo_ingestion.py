@@ -119,7 +119,7 @@ def main(args) -> None:
             start_date = start_date_dict[asset] 
 
         logger.info(
-            "Ingesting data from %s to %s. Stock: %s",
+            "Ingesting data from %s to %s. Ticker: %s",
             start_date, end_date, asset,
         )
 
