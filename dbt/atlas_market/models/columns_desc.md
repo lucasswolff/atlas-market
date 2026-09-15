@@ -21,3 +21,13 @@
 {% docs col_volume %}The total number of shares/contracts traded during the period{% enddocs %}
 
 {% docs col_ingestion_datetime %}Datetime of the data ingestion to S3 (raw){% enddocs %}
+
+{% docs col_series_id %}ID of the series{% enddocs %}
+
+{% docs col_series_name %}Name of the series{% enddocs %}
+
+{% docs col_series_type %}Type of the series{% enddocs %}
+
+{% docs col_series_date %}Date of the Macroeconomic observation{% enddocs %}
+
+{% docs col_series_value %}Observed value of the Macroeconomic indicator{% enddocs %}

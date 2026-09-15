@@ -67,15 +67,15 @@ models:
               - series_date
     columns:
       - name: series_id
-        description: "ID of the series"
+        description: "{{ doc('col_series_id') }}"
         data_tests:
           - not_null
       - name: series_name
-        description: "Name of the series"
+        description: "{{ doc('col_series_name') }}"
         data_tests:
           - not_null
       - name: series_type
-        description: "Type of the series"
+        description: "{{ doc('col_series_type') }}"
         data_tests:
           - not_null
           - accepted_values:
@@ -93,11 +93,11 @@ models:
               arguments:
                 values: ['FRED', 'BCB']
       - name: series_date
-        description: "Date of the macro Macroeconomic observation"
+        description: "{{ doc('col_series_date') }}"
         data_tests:
           - not_null
       - name: series_value
-        description: "Observed value of the Macroeconomic indicator"
+        description: "{{ doc('col_series_value') }}"
       - name: ingestion_datetime
         description: "{{ doc('col_ingestion_datetime') }}"
         data_tests:
@@ -220,6 +220,57 @@ models:
         data_tests:
           - not_null
     
+  - name: int_macro_cleaned
+    description: "Cleaned version of macro data - null filled"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+             combination_of_columns:
+              - series_id
+              - series_date
+    columns:
+      - name: series_id
+        description: "{{ doc('col_series_id') }}"
+        data_tests:
+          - not_null
+      - name: series_name
+        description: "{{ doc('col_series_name') }}"
+        data_tests:
+          - not_null
+      - name: series_type
+        description: "{{ doc('col_series_type') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['INDEX', 'PERCENTAGE']
+      - name: market
+        description: "{{ doc('col_market') }}"
+        data_tests:
+          - not_null
+      - name: provider
+        description: "{{ doc('col_provider') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['FRED', 'BCB']
+      - name: series_date
+        description: "{{ doc('col_series_date') }}"
+        data_tests:
+          - not_null
+      - name: series_value
+        description: "{{ doc('col_series_value') }}"
+        data_tests:
+          - not_null
+      - name: is_series_value_imputed
+        description: "If series was inputed to replace null"
+        data_tests:
+          - not_null
+      - name: ingestion_datetime
+        description: "{{ doc('col_ingestion_datetime') }}"
+        data_tests:
+          - not_null
 
 
 seeds:

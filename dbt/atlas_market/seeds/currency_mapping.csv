@@ -1,0 +1,4 @@
+asset,currency_from,currency_to
+USDEUR=X,USD,EUR
+BRL=X,USD,BRL
+USDGBP=X,USD,GBP
