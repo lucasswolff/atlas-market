@@ -31,3 +31,7 @@
 {% docs col_series_date %}Date of the Macroeconomic observation{% enddocs %}
 
 {% docs col_series_value %}Observed value of the Macroeconomic indicator{% enddocs %}
+
+{% docs col_currency_from %}ISO-4217 currency being converted from{% enddocs %}
+
+{% docs col_currency_to %}ISO-4217 currency being converted to{% enddocs %}

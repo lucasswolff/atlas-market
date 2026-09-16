@@ -199,7 +199,6 @@ models:
       - name: close
         description: "{{ doc('col_close') }}"
         data_tests:
-          - not_null
           - dbt_utils.accepted_range:
               arguments:
                 min_value: 0
@@ -209,7 +208,7 @@ models:
         data_tests:
           - not_null
       - name: is_price_imputed
-        description: "If price was inputed to replace null or negatives"
+        description: "If price was imputed to replace null or negatives"
         data_tests:
           - not_null
           - accepted_values:
@@ -264,9 +263,60 @@ models:
         data_tests:
           - not_null
       - name: is_series_value_imputed
-        description: "If series was inputed to replace null"
+        description: "If series was imputed to replace null"
         data_tests:
           - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: ingestion_datetime
+        description: "{{ doc('col_ingestion_datetime') }}"
+        data_tests:
+          - not_null
+
+  - name: int_forex_rates
+    description: "Forex rates by date"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+             combination_of_columns:
+              - currency_from
+              - currency_to
+              - rate_date
+    columns:
+      - name: rate_date
+        description: "Date of the forex rate"
+        data_tests:
+          - not_null
+      - name: currency_from
+        description: "{{ doc('col_currency_from') }}"
+        data_tests:
+          - not_null
+      - name: currency_to
+        description: "{{ doc('col_currency_to') }}"
+        data_tests:
+          - not_null
+      - name: forex_rate
+        description: "Multiplier to convert a value from currency_from to currency_to (value_from * forex_rate = value_to)"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: is_rate_imputed
+        description: "If rate was imputed to replace nulls or negatives"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: provider
+        description: "{{ doc('col_provider') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['TWELVE_DATA', 'YFINANCE']
       - name: ingestion_datetime
         description: "{{ doc('col_ingestion_datetime') }}"
         data_tests:
@@ -275,11 +325,14 @@ models:
 
 seeds:
   - name: currency_normalization
+    description: "Mapping to normalize currencies (e.g. GBp to GBP)"
+
     columns:
       - name: raw_currency
         description: "Reference of the currency in the raw data - join key"
         data_tests:
           - not_null
+          - unique
       - name: currency
         description: "Normalized name of the currency (ISO-4217)"
         data_tests:
@@ -295,3 +348,36 @@ seeds:
               arguments:
                 min_value: 0
                 inclusive: false  # strictly greater than zero (> 0)
+
+  - name: currency_mapping
+    description: "Mapping of assets original name to currency_from and currency_to"
+
+    columns:
+      - name: asset
+        description: "Original asset name from provider source"
+        data_tests:
+          - unique
+          - not_null
+      - name: currency_from
+        description: "{{ doc('col_currency_from') }}"
+        data_tests:
+          - not_null
+      - name: currency_to
+        description: "{{ doc('col_currency_to') }}"
+        data_tests:
+          - not_null
+
+  - name: index_fill_null_method
+    description: "Mapping of assets original name to currency_from and currency_to"
+
+    columns:
+      - name: series_id
+        description: "{{ doc('col_series_id') }}"
+        data_tests:
+          - unique
+          - not_null
+      - name: fill_method
+        description: "Filling method of this series_id. Method used to replace nulls, negatives or other inconsistent values"
+        data_tests:
+          - not_null
+

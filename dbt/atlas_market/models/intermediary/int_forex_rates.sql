@@ -28,6 +28,13 @@ rates_inverse_direction as (
         ingestion_datetime
     from rates_direct_direction
 ),
+rates_both_directions as (
+    select rate_date, currency_from, currency_to, forex_rate, is_rate_imputed, provider, ingestion_datetime
+    from rates_direct_direction
+    union all
+    select rate_date, currency_from, currency_to, forex_rate, is_rate_imputed, provider, ingestion_datetime 
+    from rates_inverse_direction
+),
 rates_identify as (
     select distinct 
         rate_date, 
@@ -35,15 +42,13 @@ rates_identify as (
         currency_from as currency_to,
         1 as forex_rate,
         0 as is_rate_imputed,
-        provider,
-        ingestion_datetime
-    from rates_direct_direction
+        max(provider) as provider,
+        max(ingestion_datetime) as ingestion_datetime
+    from rates_both_directions
+    group by 1,2,3,4,5
 )
 select rate_date, currency_from, currency_to, forex_rate, is_rate_imputed, provider, ingestion_datetime
-from rates_direct_direction
-union all
-select rate_date, currency_from, currency_to, forex_rate, is_rate_imputed, provider, ingestion_datetime 
-from rates_inverse_direction
+from rates_both_directions
 union all
 select rate_date, currency_from, currency_to, forex_rate, is_rate_imputed, provider, ingestion_datetime 
 from rates_identify
