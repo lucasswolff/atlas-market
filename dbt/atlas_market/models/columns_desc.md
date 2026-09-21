@@ -35,3 +35,5 @@
 {% docs col_currency_from %}ISO-4217 currency being converted from{% enddocs %}
 
 {% docs col_currency_to %}ISO-4217 currency being converted to{% enddocs %}
+
+{% docs col_currency_index %}"ISO-4217 currency whose purchasing power the index measures"{% enddocs %}
