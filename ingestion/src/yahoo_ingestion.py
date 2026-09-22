@@ -88,11 +88,6 @@ def main(args) -> None:
     if not assets:
         raise RuntimeError(f"No assets found in {ASSETS_LIST_FILE}.")
 
-    df_assets_filtered = df_assets[df_assets["asset"].isin(assets)]
-
-    if df_assets_filtered['asset_type'].isna().sum() > 0:
-        raise RuntimeError(f"Please fill the asset_type column in {ASSETS_LIST_FILE}")
-
     # empty dataframe
     df_concat = pd.DataFrame()
 
