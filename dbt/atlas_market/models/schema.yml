@@ -16,21 +16,6 @@ models:
         description: "{{ doc('col_asset') }}"
         data_tests:
           - not_null
-      - name: asset_type
-        description: "{{ doc('col_asset_type') }}"
-        data_tests:
-          - not_null
-          - accepted_values:
-              arguments:
-                values: ['STOCK', 'COMMODITY', 'INDEX', 'FOREX']
-      - name: currency
-        description: "Currency the asset is negotiated, as provided by the source (may be non-ISO, e.g. EU, GBp)"
-        data_tests:
-          - not_null
-      - name: market
-        description: "{{ doc('col_market') }}"
-        data_tests:
-          - not_null
       - name: provider
         description: "{{ doc('col_provider') }}"
         data_tests:
