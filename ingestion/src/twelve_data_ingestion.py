@@ -8,6 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 import argparse
 import pandas as pd
+import sys
 from twelvedata import TDClient
 from twelvedata.exceptions import BadRequestError, TwelveDataError
 from .utils.ingestion_utils import *
@@ -241,4 +242,4 @@ def main(args) -> None:
     logger.info("Done.")
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

@@ -1,16 +1,16 @@
 import logging
-from datetime import datetime,date,timedelta
+from datetime import datetime,date
 from pathlib import Path
 import argparse
 import pandas as pd
 import yfinance as yf
 import re
+import sys
 from .utils.ingestion_utils import *
 
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
 ASSETS_LIST_FILE = Path("ingestion/config/assets_to_ingest.csv")
-PROVIDER = 'yfinance'
 
 S3_BUCKET = 'atlas-market'
 S3_OUTPUT_PREFIX = 'ingestion/asset_info'
@@ -32,10 +32,6 @@ def parse_args(args):
             help="Save files to prod/ prefix instead of dev/.",
     )
     return parser.parse_args(args)
-
-def load_assets(df: pd.DataFrame) -> list[str]:
-    """Read assets from a file"""
-    return df['asset'].dropna().to_list()
 
 def to_snake(name):
     s = re.sub(r'(.)([A-Z][a-z]+)', r'\1_\2', name)      # split before CamelWord
@@ -67,7 +63,6 @@ def main(args) -> None:
         rows = [yf.Ticker(t).info for t in assets]
         df = pd.DataFrame(rows).reindex(columns=fields)
 
-
     except Exception:
         logger.exception("Failed to download")
         raise
@@ -76,12 +71,10 @@ def main(args) -> None:
     df.columns = [to_snake(c) for c in df.columns]
     df['ingestion_datetime'] = datetime.now()
     df['ingestion_date'] = date.today().isoformat() 
-    
-    df.to_csv('ingestion/test.csv', index=False) # change to parquet
 
     # save data
     write_parquet_to_s3(df, S3_BUCKET, s3_prefix, ['ingestion_date'])
     logger.info("Done.")
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 import requests
 import argparse
 import pandas as pd
+import sys
 from .utils.ingestion_utils import *
 
 # CPIAUCSL: US Consumer Price Index (US CPI)
@@ -148,5 +149,5 @@ def main(args) -> None:
     logger.info("Done.")
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
 

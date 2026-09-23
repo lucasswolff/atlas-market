@@ -3,6 +3,7 @@ from datetime import datetime, date, timedelta
 from pathlib import Path
 import argparse
 import pandas as pd
+import sys
 import yfinance as yf
 from .utils.ingestion_utils import *
 
@@ -175,4 +176,4 @@ def main(args) -> None:
     logger.info("Done.")
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
