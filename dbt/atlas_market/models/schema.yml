@@ -88,6 +88,72 @@ models:
         data_tests:
           - not_null
 
+  - name: stg_asset_info
+    description: "Deduped and cast raw asset info table"
+
+    columns:
+      - name: asset
+        description: "{{ doc('col_asset') }}"
+        data_tests:
+          - not_null
+          - unique
+      - name: asset_type
+        description: "{{ doc('col_asset_type') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['EQUITY', 'FUTURE', 'INDEX', 'CURRENCY']       
+      - name: exchange
+        description: "{{ doc('col_exchange') }}"
+        data_tests:
+          - not_null
+      - name: exchange_name
+        description: "{{ doc('col_exchange_name') }}"
+        data_tests:
+          - not_null
+      - name: asset_short_name
+        description: "{{ doc('col_asset_short_name') }}"
+        data_tests:
+          - not_null
+      - name: asset_long_name
+        description: "{{ doc('col_asset_long_name') }}"
+        data_tests:
+          - not_null
+      - name: country
+        description: "{{ doc('col_country') }}"
+      - name: sector
+        description: "{{ doc('col_sector') }}"
+      - name: industry
+        description: "{{ doc('col_industry') }}"
+      - name: currency
+        description: "{{ doc('col_currency') }}"
+        data_tests:
+          - not_null
+      - name: financial_currency
+        description: "{{ doc('col_financial_currency') }}"
+        data_tests:
+          - not_null:
+              config:
+                where: "asset_type = 'EQUITY'"
+      - name: shares_outstanding
+        description: "{{ doc('col_shares_outstanding') }}"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: last_split_factor
+        description: "{{ doc('col_last_split_factor') }}"
+      - name: last_split_date
+        description: "{{ doc('col_last_split_date') }}"
+      - name: business_summary
+        description: "{{ doc('col_business_summary') }}"
+      - name: ingestion_datetime
+        description: "{{ doc('col_ingestion_datetime') }}"
+        data_tests:
+          - not_null
+
   ### INTERMEDIARY
   - name: int_market_cleaned
     description: "Cleaned version of market data - currencies normalized, null filled"
@@ -133,7 +199,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['STOCK', 'COMMODITY', 'INDEX', 'FOREX']
+                values: ['EQUITY', 'FUTURE', 'INDEX', 'CURRENCY']
       - name: currency
         description: "{{ doc('col_currency') }}"
         data_tests:
@@ -141,10 +207,6 @@ models:
           - accepted_values:
               arguments:
                 values: ['USD', 'EUR', 'GBP', 'BRL']
-      - name: market
-        description: "{{ doc('col_market') }}"
-        data_tests:
-          - not_null
       - name: provider
         description: "{{ doc('col_provider') }}"
         data_tests:
@@ -327,11 +389,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['STOCK', 'COMMODITY', 'INDEX', 'FOREX']
-      - name: market
-        description: "{{ doc('col_market') }}"
-        data_tests:
-          - not_null
+                values: ['EQUITY', 'FUTURE', 'INDEX', 'CURRENCY']
       - name: provider
         description: "{{ doc('col_provider') }}"
         data_tests:
@@ -577,3 +635,16 @@ seeds:
           - not_null
           - unique
 
+  - name: asset_currency_override
+    description: "Override/fill null currency from asset_info"
+
+    columns:
+      - name: asset
+        description: "{{ doc('col_asset') }}"
+        data_tests:
+          - not_null
+          - unique
+      - name: currency
+        description: "{{ doc('col_currency') }}"
+        data_tests:
+          - not_null

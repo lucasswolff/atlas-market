@@ -1,6 +1,9 @@
 with market as (
     select * from {{ ref('stg_market') }}
 ),
+asset_info as (
+    select asset, asset_type, currency from {{ ref('stg_asset_info') }}
+),
 currencies_fix as (
     select * from {{ ref('currency_normalization') }}
 ),
@@ -54,9 +57,8 @@ fill_null as (
 normalize_currencies as (
     select 
         fn.asset,
-        fn.asset_type,
-        coalesce(cf.currency,fn.currency) as currency,
-        fn.market,
+        ai.asset_type,
+        coalesce(cf.currency,ai.currency) as currency,
         fn.provider,
         fn.market_date,
         fn.open * coalesce(cf.price_multiplier, 1) as open,
@@ -67,7 +69,8 @@ normalize_currencies as (
         is_price_imputed,
         fn.ingestion_datetime
     from fill_null fn 
-    left join currencies_fix cf on fn.currency = cf.raw_currency
+    left join asset_info ai on fn.asset = ai.asset
+    left join currencies_fix cf on ai.currency = cf.raw_currency
 )
 select * 
 from normalize_currencies

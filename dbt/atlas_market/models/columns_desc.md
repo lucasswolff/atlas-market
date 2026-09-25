@@ -36,4 +36,28 @@
 
 {% docs col_currency_to %}ISO-4217 currency being converted to{% enddocs %}
 
-{% docs col_currency_index %}"ISO-4217 currency whose purchasing power the index measures"{% enddocs %}
+{% docs col_currency_index %}ISO-4217 currency whose purchasing power the index measures{% enddocs %}
+
+{% docs col_exchange %}Code of the exchange where the asset is traded{% enddocs %}
+
+{% docs col_exchange_name %}Name of the exchange where the asset is traded{% enddocs %}
+
+{% docs col_asset_short_name %}Short name of the asset{% enddocs %}
+
+{% docs col_asset_long_name %}Long name of the asset{% enddocs %}
+
+{% docs col_country %}Country where the company is headquartered - filled for EQUITY{% enddocs %}
+
+{% docs col_sector %}Asset sector - filled for EQUITY{% enddocs %}
+
+{% docs col_industry %}Industry sector - filled for EQUITY{% enddocs %}
+
+{% docs col_financial_currency %}ISO-4217 currency the company reports its financial statements in. Can differ from the trading currency (e.g. SHEL.L trades in GBp, reports in USD){% enddocs %}
+
+{% docs col_shares_outstanding %}All the shares of a company's stock currently held by all shareholders, including regular investors, institutions, and company insiders{% enddocs %}
+
+{% docs col_last_split_factor %}Ratio of the most recent stock split, as new:old shares (e.g. 2:1) - null if the asset never split{% enddocs %}
+
+{% docs col_last_split_date %}Date of the most recent stock split - null if the asset never split{% enddocs %}
+
+{% docs col_business_summary %}Provider's description of the company's business and operations - filled for EQUITY{% enddocs %}

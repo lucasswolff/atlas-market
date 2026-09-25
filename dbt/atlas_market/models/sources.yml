@@ -16,3 +16,6 @@ sources:
 
       - name: market
         description: "Raw table pulled from Yahoo Finance and Twelve Data. Holds market data for stocks, commodities and forex"
+
+      - name: asset_info
+        description: "Raw table pulled from Yahoo Finance Data. Holds info data for stocks, commodities and forex, such as company name, industry and currency"

@@ -15,7 +15,7 @@ rates_direct_direction as (
         ingestion_datetime
     from market m
     join currency_mapping c on m.asset = c.asset
-    where asset_type = 'FOREX'
+    where asset_type = 'CURRENCY'
 ),
 rates_inverse_direction as (
     select 
