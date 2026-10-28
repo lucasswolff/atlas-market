@@ -8,7 +8,6 @@ market_forex_join as (
     select 
         m.asset,
         m.asset_type,
-        m.market,
         m.provider,
         m.market_date,
         m.currency as original_currency,
@@ -22,12 +21,11 @@ market_forex_join as (
         m.ingestion_datetime
     from market m 
     left join forex_rates fx on m.market_date = fx.rate_date and m.currency = fx.currency_from
-    where m.asset_type <> 'FOREX'
+    where m.asset_type <> 'CURRENCY'
 )
 select 
     asset,
     asset_type,
-    market,
     provider,
     market_date,
     original_currency,
