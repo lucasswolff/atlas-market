@@ -34,10 +34,20 @@ models:
       intermediary:
         +materialized: view
         +schema: INTERMEDIARY
+      marts:
+        +materialized: table
+        +schema: MARTS
+
         
 seeds:
   atlas_market:
     +schema: SEEDS
+    +post-hook:
+      - "GRANT SELECT ON {{ this }} TO ROLE ATLAS"
+
+snapshots:
+  atlas_market:
+    +schema: SNAPSHOTS
     +post-hook:
       - "GRANT SELECT ON {{ this }} TO ROLE ATLAS"
 

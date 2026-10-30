@@ -61,3 +61,5 @@
 {% docs col_last_split_date %}Date of the most recent stock split - null if the asset never split{% enddocs %}
 
 {% docs col_business_summary %}Provider's description of the company's business and operations - filled for EQUITY{% enddocs %}
+
+{% docs col_valid_from %}Timestamp from which this version of the asset's attributes is current. For an asset's first version, it's when tracking started, not when the attributes became true{% enddocs %}
