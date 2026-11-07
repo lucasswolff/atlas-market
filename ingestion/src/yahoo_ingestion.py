@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, date, timedelta
+from datetime import datetime, date
 from pathlib import Path
 import argparse
 import pandas as pd
@@ -49,6 +49,26 @@ def parse_args(args):
 def load_assets(df: pd.DataFrame) -> list[str]:
     """Read assets from a file"""
     return df['asset'].dropna().to_list()
+
+def load_yfinance_data(asset, start_date, end_date):
+    logger.info(
+                "Ingesting data from %s to %s. Ticker: %s",
+                start_date, end_date, asset,
+    )
+    
+    try: 
+        df = yf.download(
+            tickers=asset,
+            start=start_date,
+            end=end_date,
+            progress=False,
+            auto_adjust=False,
+        )
+    except Exception:
+        logger.exception("Failed to download %s", asset)
+        raise
+
+    return df
 
 def main(args) -> None:
 
@@ -104,32 +124,26 @@ def main(args) -> None:
         date_column='market_date',
         asset_column='asset',
         assets=assets,
-        date_adjustment=lambda dates: dates + timedelta(days=1),
+        date_adjustment=lambda dates: dates,
     )
+
+    if df_market.empty:
+        stored_closes = pd.Series(dtype=float)
+    else:
+        stored_closes = (df_market.sort_values('ingestion_datetime')
+                    .drop_duplicates(['asset', 'market_date'], keep='last')
+                    .set_index(['asset', 'market_date'])['close'])
+
 
     # loop through each asset and bring data. Concat with other results
     for asset in start_date_dict:
+
         if backfill_ind: 
             start_date = DATA_START_DATE
         else:
             start_date = start_date_dict[asset] 
 
-        logger.info(
-            "Ingesting data from %s to %s. Ticker: %s",
-            start_date, end_date, asset,
-        )
-
-        try: 
-            df = yf.download(
-                tickers=asset,
-                start=start_date,
-                end=end_date,
-                progress=False,
-                auto_adjust=False,
-            )
-        except Exception:
-            logger.exception("Failed to download %s", asset)
-            raise
+        df = load_yfinance_data(asset, start_date, end_date)
 
         if df.empty:
             logger.warning(
@@ -139,6 +153,18 @@ def main(args) -> None:
                 end_date,
             )
             continue
+
+        # check if provider rewrote history (e.g. stock split)
+        # if rewrote, backfill ticker
+        
+        new_close = df[("Close", asset)].get(pd.Timestamp(start_date))
+        stored_close = stored_closes.get((asset, pd.Timestamp(start_date)))
+
+        if not backfill_ind and not pd.isna(new_close) and not pd.isna(stored_close) and abs(new_close / stored_close - 1) > 0.01:
+            logger.warning("History rewrite detected for %s on %s (stored %s, new %s), backfilling from %s", 
+                           asset, start_date, stored_close, new_close, DATA_START_DATE
+            )
+            df = load_yfinance_data(asset, DATA_START_DATE, end_date)
 
         df.columns = df.columns.droplevel(1)
         df.columns.name = None

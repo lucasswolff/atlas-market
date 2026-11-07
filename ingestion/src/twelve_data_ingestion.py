@@ -87,6 +87,74 @@ def sleep_api_call(max_api_calls_per_minute, datetime_minute, count_api_calls_mi
     return datetime_minute, count_api_calls_minute
 
 
+def load_twelve_data(td, asset, start_date, end_date_datetime, datetime_minute, count_api_calls_minute):
+    """ Load data for an asset in chunks, respecting the api calls limit per minute """
+    df_asset = pd.DataFrame()
+
+    # split the api calls in calls with outputsize <= 5000 (Twelve data limit)
+    # using the calendar days is a naive approach, because in a year we don't have data for holidays and weekends
+    # but we stay on the safe side, given it would be harder and prone to error to account for holidays in different countries
+
+    start_date_datetime = date.fromisoformat(start_date)
+    days_diff = (end_date_datetime - start_date_datetime).days
+
+    n_chunks = days_diff // MAX_OUTPUTSIZE + 1
+
+    start_date_datetime_chunk = start_date_datetime
+
+    for _ in range(0,n_chunks):
+
+        end_date_datetime_chunk = start_date_datetime_chunk + timedelta(days=MAX_OUTPUTSIZE)
+
+        end_date_datetime_chunk = min(end_date_datetime_chunk, end_date_datetime)
+
+        logger.info(
+            "Ingesting data from %s to %s. Ticker: %s",
+            start_date_datetime_chunk, end_date_datetime_chunk, asset,
+        )
+
+        ts = td.time_series(
+            symbol=asset,
+            interval=INTERVAL,
+            start_date=start_date_datetime_chunk,
+            end_date=end_date_datetime_chunk.isoformat(),
+            outputsize=MAX_OUTPUTSIZE,
+            timezone=TIMEZONE,
+        )
+
+        try:
+            for attempt in range(3):
+                try:
+                    df = ts.as_pandas()
+                    break
+                except TwelveDataError as exc:
+                    if '"code":429' not in str(exc) or attempt == 2:
+                        raise
+                    logger.warning("Rate limited (429), attempt %d/3. %s", attempt + 1, exc)
+                    sleep_until_next_minute()
+                    count_api_calls_minute = 0
+                    datetime_minute = datetime.now().minute
+
+        except BadRequestError as exc:
+            if "No data is available" in str(exc):
+                logger.warning(
+                    "No data for %s from %s to %s. Skipping.",
+                    asset, start_date_datetime_chunk, end_date_datetime_chunk
+                )
+                start_date_datetime_chunk = end_date_datetime_chunk
+                datetime_minute, count_api_calls_minute = sleep_api_call(MAX_API_CALLS_PER_MINUTE, datetime_minute, count_api_calls_minute)
+                continue
+            raise
+
+        df_asset = pd.concat([df_asset, df])
+
+        start_date_datetime_chunk = end_date_datetime_chunk
+
+        datetime_minute, count_api_calls_minute = sleep_api_call(MAX_API_CALLS_PER_MINUTE, datetime_minute, count_api_calls_minute)
+
+    return df_asset, datetime_minute, count_api_calls_minute
+
+
 def main(args) -> None:
     # connect to Twelve Data
     load_dotenv()
@@ -148,83 +216,59 @@ def main(args) -> None:
         date_column='market_date',
         asset_column='asset',
         assets=assets,
-        date_adjustment=lambda dates: dates + timedelta(days=1),
+        date_adjustment=lambda dates: dates,
     )
+
+    if df_market.empty:
+        stored_closes = pd.Series(dtype=float)
+    else:
+        stored_closes = (df_market.sort_values('ingestion_datetime')
+                    .drop_duplicates(['asset', 'market_date'], keep='last')
+                    .set_index(['asset', 'market_date'])['close'])
 
     count_api_calls_minute = 0
     datetime_minute = datetime.now().minute
 
     # loop through each asset and bring data. Concat with other results
     for asset in start_date_dict:
-        if backfill_ind: 
+
+        if backfill_ind:
             start_date = DATA_START_DATE
         else:
             start_date = start_date_dict[asset]
 
-        # split the api calls in calls with outputsize <= 5000 (Twelve data limit)
-        # using the calendar days is a naive approach, because in a year we don't have data for holidays and weekends
-        # but we stay on the safe side, given it would be harder and prone to error to account for holidays in different countries
+        df, datetime_minute, count_api_calls_minute = load_twelve_data(
+            td, asset, start_date, end_date_datetime, datetime_minute, count_api_calls_minute
+        )
 
-        start_date_datetime = date.fromisoformat(start_date)
-        days_diff = (end_date_datetime - start_date_datetime).days
+        if df.empty:
+            logger.warning(
+                "No data for %s from %s to %s. Skipping.",
+                asset,
+                start_date,
+                end_date_datetime,
+            )
+            continue
 
-        n_chunks = days_diff // MAX_OUTPUTSIZE + 1
+        # check if provider rewrote history (e.g. stock split)
+        # if rewrote, backfill ticker
 
-        start_date_datetime_chunk = start_date_datetime
+        new_close = df['close'].get(pd.Timestamp(start_date))
+        stored_close = stored_closes.get((asset, pd.Timestamp(start_date)))
 
-        for _ in range(0,n_chunks):
-
-            end_date_datetime_chunk = start_date_datetime_chunk + timedelta(days=MAX_OUTPUTSIZE)
-
-            end_date_datetime_chunk = min(end_date_datetime_chunk, end_date_datetime)
-            
-            logger.info(
-                "Ingesting data from %s to %s. Ticker: %s",
-                start_date_datetime_chunk, end_date_datetime_chunk, asset,
+        if not backfill_ind and not pd.isna(new_close) and not pd.isna(stored_close) and abs(new_close / stored_close - 1) > 0.01:
+            logger.warning("History rewrite detected for %s on %s (stored %s, new %s), backfilling from %s",
+                           asset, start_date, stored_close, new_close, DATA_START_DATE
+            )
+            df, datetime_minute, count_api_calls_minute = load_twelve_data(
+                td, asset, DATA_START_DATE, end_date_datetime, datetime_minute, count_api_calls_minute
             )
 
-            ts = td.time_series(
-                symbol=asset,
-                interval=INTERVAL,
-                start_date=start_date_datetime_chunk,
-                end_date=end_date_datetime_chunk.isoformat(),
-                outputsize=MAX_OUTPUTSIZE,
-                timezone=TIMEZONE,
-            )
-            
-            try:
-                for attempt in range(3):
-                    try:
-                        df = ts.as_pandas()
-                        break
-                    except TwelveDataError as exc:
-                        if '"code":429' not in str(exc) or attempt == 2:
-                            raise   
-                        logger.warning("Rate limited (429), attempt %d/3. %s", attempt + 1, exc)
-                        sleep_until_next_minute()
-                        count_api_calls_minute = 0
-                        datetime_minute = datetime.now().minute
-                        
-            except BadRequestError as exc:
-                if "No data is available" in str(exc):
-                    logger.warning(
-                        "No data for %s from %s to %s. Skipping.",
-                        asset, start_date_datetime_chunk, end_date_datetime_chunk
-                    )
-                    start_date_datetime_chunk = end_date_datetime_chunk
-                    datetime_minute, count_api_calls_minute = sleep_api_call(MAX_API_CALLS_PER_MINUTE, datetime_minute, count_api_calls_minute)
-                    continue
-                raise
+        df = df.sort_values('datetime')
+        df = df.reset_index().rename(columns={'datetime': 'market_date'})
+        df.insert(0, 'asset', asset)
 
-            df = df.sort_values('datetime')
-            df = df.reset_index().rename(columns={'datetime': 'market_date'})
-            df.insert(0, 'asset', asset)
-
-            df_concat = pd.concat([df_concat, df])
-
-            start_date_datetime_chunk = end_date_datetime_chunk
-
-            datetime_minute, count_api_calls_minute = sleep_api_call(MAX_API_CALLS_PER_MINUTE, datetime_minute, count_api_calls_minute)
+        df_concat = pd.concat([df_concat, df])
 
     if df_concat.empty:
         logger.warning("No data to be inserted")
