@@ -53,3 +53,4 @@ snapshots:
 
 vars:
   price_index_base_date: '2000-01-01'
+  "dbt_date:time_zone": "UTC"
