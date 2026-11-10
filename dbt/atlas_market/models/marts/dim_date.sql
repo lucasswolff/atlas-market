@@ -34,5 +34,11 @@ select
 
     date_trunc(month, date_day) = date_trunc(month, today) as is_current_month,
     date_day between date_trunc(year, today) and today as is_ytd,
-    datediff(day, date_day, today) as days_ago
+    datediff(day, date_day, today) as days_ago,
+
+    exists (select 1 from {{ ref('int_market_cleaned') }} where market_date = date_day) as is_trading_day,
+
+    date_day = max(case when is_trading_day then date_day end) over (partition by year_number, month_number) as is_last_trading_day_of_month,
+    date_day = max(case when is_trading_day then date_day end) over (partition by year_number, quarter_number) as is_last_trading_day_of_quarter,
+    date_day = max(case when is_trading_day then date_day end) over (partition by year_number) as is_last_trading_day_of_year,
 from dates
