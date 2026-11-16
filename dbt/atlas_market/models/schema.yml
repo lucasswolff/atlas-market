@@ -551,6 +551,195 @@ models:
                 min_value: 0
                 inclusive: false
 
+  - name: int_trading_calendar
+    description: "Daily date spine with the global trading day flag. Base grid for dim_date and the forward filled market and forex models"
+
+    columns: 
+      - name: date_day
+        description: "{{ doc('col_date_day') }}"
+        data_tests:
+          - not_null
+          - unique
+          - dbt_utils.sequential_values:
+              arguments:
+                interval: 1
+                datepart: day
+      - name: is_trading_day
+        description: "{{ doc('col_is_trading_day') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+
+  - name: dim_date
+    description: "Date dimension - one row per day with calendar attributes, period end flags, relative date columns and trading day flags"
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "not (is_weekend and is_trading_day)"
+          config:
+            severity: warn  # no asset trades on weekends today - revisit if crypto is added
+
+    columns: 
+      - name: date_day
+        description: "{{ doc('col_date_day') }}"
+        data_tests:
+          - not_null
+          - unique
+          - dbt_utils.sequential_values:
+              arguments:
+                interval: 1
+                datepart: day
+      - name: weekday_number
+        description: "{{ doc('col_weekday_number') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 7
+      - name: weekday_short_name
+        description: "{{ doc('col_weekday_short_name') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+      - name: weekday_long_name
+        description: "{{ doc('col_weekday_long_name') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+      - name: month_number
+        description: "{{ doc('col_month_number') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 12
+      - name: month_short_name
+        description: "{{ doc('col_month_short_name') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      - name: month_long_name
+        description: "{{ doc('col_month_long_name') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+      - name: quarter_number
+        description: "{{ doc('col_quarter_number') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 4
+      - name: year_number
+        description: "{{ doc('col_year_number') }}"
+        data_tests:
+          - not_null
+      - name: year_month
+        description: "{{ doc('col_year_month') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "= to_char(date_day, 'YYYY-MM')"
+      - name: iso_year
+        description: "{{ doc('col_iso_year') }}"
+        data_tests:
+          - not_null
+      - name: iso_week_of_year
+        description: "{{ doc('col_iso_week_of_year') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 53
+      - name: is_weekend
+        description: "{{ doc('col_is_weekend') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_month_end
+        description: "{{ doc('col_is_month_end') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_quarter_end
+        description: "{{ doc('col_is_quarter_end') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_year_end
+        description: "{{ doc('col_is_year_end') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_current_month
+        description: "{{ doc('col_is_current_month') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_ytd
+        description: "{{ doc('col_is_ytd') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: days_ago
+        description: "{{ doc('col_days_ago') }}"
+        data_tests:
+          - not_null
+      - name: is_trading_day
+        description: "{{ doc('col_is_trading_day') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_last_trading_day_of_month
+        description: "{{ doc('col_is_last_trading_day_of_month') }}"
+        # nullable: periods with no trading days yet (future months/quarters) have no last trading day
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_last_trading_day_of_quarter
+        description: "{{ doc('col_is_last_trading_day_of_quarter') }}"
+        # nullable: periods with no trading days yet (future months/quarters) have no last trading day
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_last_trading_day_of_year
+        description: "{{ doc('col_is_last_trading_day_of_year') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+
   - name: dim_asset
     description: "Details and attributes of the assets. Such as name, country, sector, currency"
 

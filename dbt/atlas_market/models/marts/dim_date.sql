@@ -1,16 +1,13 @@
-with date_spine as (
-    {{ dbt_utils.date_spine(
-        datepart="day",
-        start_date="(select date_trunc(year, min(market_date)) from " ~ ref('int_market_cleaned') ~ ")",
-        end_date="dateadd(year, 1, date_trunc(year, " ~ dbt_date.today() ~ "))"
-    ) }}
+with trading_calendar as (
+    select * from {{ ref('int_trading_calendar') }}
 ),
 
 dates as (
     select
-        date_day::date as date_day,
+        date_day,
+        is_trading_day, 
         {{ dbt_date.today() }} as today
-    from date_spine
+    from trading_calendar
 )
 
 select
@@ -36,7 +33,7 @@ select
     date_day between date_trunc(year, today) and today as is_ytd,
     datediff(day, date_day, today) as days_ago,
 
-    exists (select 1 from {{ ref('int_market_cleaned') }} where market_date = date_day) as is_trading_day,
+    is_trading_day,
 
     date_day = max(case when is_trading_day then date_day end) over (partition by year_number, month_number) as is_last_trading_day_of_month,
     date_day = max(case when is_trading_day then date_day end) over (partition by year_number, quarter_number) as is_last_trading_day_of_quarter,

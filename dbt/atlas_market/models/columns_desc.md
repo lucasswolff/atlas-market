@@ -63,3 +63,49 @@
 {% docs col_business_summary %}Provider's description of the company's business and operations - filled for EQUITY{% enddocs %}
 
 {% docs col_valid_from %}Timestamp from which this version of the asset's attributes is current. For an asset's first version, it's when tracking started, not when the attributes became true{% enddocs %}
+
+{% docs col_date_day %}Calendar date - one row per day, from Jan 1st of the first year with market data to Dec 31st of the current year{% enddocs %}
+
+{% docs col_is_trading_day %}True if at least one asset has market data on that date (global calendar, not per exchange){% enddocs %}
+
+{% docs col_weekday_number %}ISO day of the week, from 1 (Monday) to 7 (Sunday){% enddocs %}
+
+{% docs col_weekday_short_name %}Abbreviated day of the week name (e.g. Mon){% enddocs %}
+
+{% docs col_weekday_long_name %}Full day of the week name (e.g. Monday){% enddocs %}
+
+{% docs col_month_number %}Month of the year, from 1 to 12{% enddocs %}
+
+{% docs col_month_short_name %}Abbreviated month name (e.g. Jan){% enddocs %}
+
+{% docs col_month_long_name %}Full month name (e.g. January){% enddocs %}
+
+{% docs col_quarter_number %}Quarter of the year, from 1 to 4{% enddocs %}
+
+{% docs col_year_number %}Calendar year{% enddocs %}
+
+{% docs col_year_month %}Year and month in YYYY-MM format{% enddocs %}
+
+{% docs col_iso_year %}ISO 8601 week-numbering year. Can differ from the calendar year in the first and last days of the year (e.g. 2024-12-30 belongs to ISO year 2025) - always use it together with iso_week_of_year{% enddocs %}
+
+{% docs col_iso_week_of_year %}ISO 8601 week number, from 1 to 53. Weeks start on Monday and week 1 is the one containing the year's first Thursday{% enddocs %}
+
+{% docs col_is_weekend %}True if the date is a Saturday or Sunday{% enddocs %}
+
+{% docs col_is_month_end %}True if the date is the last calendar day of the month{% enddocs %}
+
+{% docs col_is_quarter_end %}True if the date is the last calendar day of the quarter{% enddocs %}
+
+{% docs col_is_year_end %}True if the date is the last calendar day of the year{% enddocs %}
+
+{% docs col_is_current_month %}True if the date falls in the current month (relative to the last build, UTC){% enddocs %}
+
+{% docs col_is_ytd %}True if the date is between Jan 1st of the current year and today (relative to the last build, UTC){% enddocs %}
+
+{% docs col_days_ago %}Number of days between the date and today (relative to the last build, UTC) - negative for future dates{% enddocs %}
+
+{% docs col_is_last_trading_day_of_month %}True if the date is the last trading day of its month. For the current month it's the latest trading day so far. Null for months with no trading days yet{% enddocs %}
+
+{% docs col_is_last_trading_day_of_quarter %}True if the date is the last trading day of its quarter. For the current quarter it's the latest trading day so far. Null for quarters with no trading days yet{% enddocs %}
+
+{% docs col_is_last_trading_day_of_year %}True if the date is the last trading day of its year. For the current year it's the latest trading day so far{% enddocs %}
