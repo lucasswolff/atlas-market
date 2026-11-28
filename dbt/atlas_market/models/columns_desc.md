@@ -109,3 +109,5 @@
 {% docs col_is_last_trading_day_of_quarter %}True if the date is the last trading day of its quarter. For the current quarter it's the latest trading day so far. Null for quarters with no trading days yet{% enddocs %}
 
 {% docs col_is_last_trading_day_of_year %}True if the date is the last trading day of its year. For the current year it's the latest trading day so far{% enddocs %}
+
+{% docs col_is_price_filled %}If the asset had no market data on that trading day. Prices are carried forward from the last available close for up to 5 trading days - after that they stay null (gap too long to fill){% enddocs %}

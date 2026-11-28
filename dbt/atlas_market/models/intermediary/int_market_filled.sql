@@ -39,8 +39,14 @@ asset_all_days as (
 last_day as (
     select 
         *,
-        lag(close) ignore nulls over (partition by asset order by date_day) as last_day_close,
-        lag(ingestion_datetime) ignore nulls over (partition by asset order by date_day) as last_day_ingestion_dt
+        last_value(close) ignore nulls over (
+            partition by asset order by date_day
+            rows between 5 preceding and 1 preceding
+        ) as last_day_close,
+        last_value(ingestion_datetime) ignore nulls over (
+            partition by asset order by date_day
+            rows between 5 preceding and 1 preceding
+        ) as last_day_ingestion_dt
     from asset_all_days
 )
 select 
