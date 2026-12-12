@@ -70,7 +70,8 @@ def main(args) -> None:
         logger.info("Running incremental load.")
         backfill_ind = False
 
-    series_ids_list = list(SERIES_IDS.values())
+    # str to match series_id as saved in parquet, otherwise the incremental lookup never matches
+    series_ids_list = [str(s) for s in SERIES_IDS.values()]
 
     # empty dataframe
     df_concat = pd.DataFrame()
