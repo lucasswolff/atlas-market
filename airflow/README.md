@@ -27,7 +27,7 @@ ingestion_macro_bcb_s3 ─────── emits macro_bcb ────┘
   other source's copy). It runs `CREATE TABLE IF NOT EXISTS` then `COPY INTO`
   via `SQLExecuteQueryOperator`. `COPY` relies on Snowflake load history
   (`FORCE = FALSE`), so extra runs are no-ops — the OR double-fire is harmless.
-- Asset objects live in `dags/ingestion/assets.py` (shared by producers and
+- Asset objects live in `dags/pipeline/assets.py` (shared by producers and
   consumers). They are logical names, not real S3 paths.
 
 ### Trigger-form params

@@ -3,7 +3,7 @@ from airflow import DAG
 from airflow.models import Variable
 from airflow.sdk import Param 
 from airflow.providers.amazon.aws.operators.ecs import EcsRunTaskOperator
-from ingestion.assets import market_yahoo
+from pipeline.assets import market_yahoo
 
 TASK_SUBNETS = Variable.get("atlas_task_subnets", deserialize_json=True)
 TASK_SECURITY_GROUP = [Variable.get("atlas_task_security_group")]

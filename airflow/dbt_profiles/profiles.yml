@@ -1,0 +1,23 @@
+atlas_market:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: GEDTAPJ-YJB63392
+      user: DBT
+      private_key_path: /opt/airflow/keys/dbt_key.p8
+      role: TRANSFORMER
+      warehouse: ATLAS_WH
+      database: ATLAS_MARKET_DEV
+      schema: STAGING
+      threads: 4
+    prod:
+      type: snowflake
+      account: GEDTAPJ-YJB63392
+      user: DBT
+      private_key_path: /opt/airflow/keys/dbt_key.p8
+      role: TRANSFORMER
+      warehouse: ATLAS_WH
+      database: ATLAS_MARKET_PROD
+      schema: STAGING
+      threads: 4

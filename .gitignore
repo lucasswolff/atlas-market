@@ -70,6 +70,7 @@ logs/
 
 # dbt profiles
 profiles.yml
+!airflow/dbt_profiles/profiles.yml
 
 # =========================================
 # Terraform

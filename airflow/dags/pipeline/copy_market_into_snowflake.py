@@ -2,12 +2,12 @@ from datetime import datetime
 from airflow import DAG
 from airflow.sdk import Param
 from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
-from ingestion.assets import asset_info
+from pipeline.assets import market_yahoo, market_twelve_data, snowflake_market
 
 with DAG(
-    dag_id="copy_asset_info_into_snowflake",
+    dag_id="copy_market_into_snowflake",
     start_date=datetime(2026, 8, 1),
-    schedule=(asset_info),
+    schedule=(market_yahoo | market_twelve_data),
     catchup=False,
     template_searchpath="/opt/airflow/sql",
     params={
@@ -15,16 +15,17 @@ with DAG(
     },
 ) as dag:
 
-    create_asset_info_table = SQLExecuteQueryOperator(
-        task_id="create_asset_info_table",
+    create_market_table = SQLExecuteQueryOperator(
+        task_id="create_market_table",
         conn_id="snowflake_connection_atlas",  
-        sql="create_raw_asset_info_table.sql",
+        sql="create_raw_market_table.sql",
     )
 
-    copy_asset_info = SQLExecuteQueryOperator(
-        task_id="copy_asset_info",
+    copy_market = SQLExecuteQueryOperator(
+        task_id="copy_market_into_raw",
         conn_id="snowflake_connection_atlas",
-        sql="copy_into_raw_asset_info.sql",
+        sql="copy_into_raw_market.sql",
+        outlets=[snowflake_market]
     )
 
-    create_asset_info_table >> copy_asset_info
+    create_market_table >> copy_market
