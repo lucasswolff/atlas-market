@@ -4,7 +4,7 @@ with date_spine as (
     {{ dbt_utils.date_spine(
         datepart="day",
         start_date="(select date_trunc(year, min(market_date)) from " ~ ref('int_market_cleaned') ~ ")",
-        end_date="dateadd(year, 1, date_trunc(year, " ~ dbt_date.today() ~ "))"
+        end_date="(select dateadd(day, 1, max(market_date)) from " ~ ref('int_market_cleaned') ~ ")"
     ) }}
 )
 select

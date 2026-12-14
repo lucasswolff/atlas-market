@@ -35,7 +35,7 @@ select
 
     is_trading_day,
 
-    date_day = max(case when is_trading_day then date_day end) over (partition by year_number, month_number) as is_last_trading_day_of_month,
-    date_day = max(case when is_trading_day then date_day end) over (partition by year_number, quarter_number) as is_last_trading_day_of_quarter,
-    date_day = max(case when is_trading_day then date_day end) over (partition by year_number) as is_last_trading_day_of_year,
+    is_trading_day and date_day = max(case when is_trading_day then date_day end) over (partition by year_number, month_number) as is_last_trading_day_of_month,
+    is_trading_day and date_day = max(case when is_trading_day then date_day end) over (partition by year_number, quarter_number) as is_last_trading_day_of_quarter,
+    is_trading_day and date_day = max(case when is_trading_day then date_day end) over (partition by year_number) as is_last_trading_day_of_year,
 from dates

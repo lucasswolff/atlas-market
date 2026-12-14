@@ -729,15 +729,15 @@ models:
                 values: ['true', 'false']
       - name: is_last_trading_day_of_month
         description: "{{ doc('col_is_last_trading_day_of_month') }}"
-        # nullable: periods with no trading days yet (future months/quarters) have no last trading day
         data_tests:
+          - not_null
           - accepted_values:
               arguments:
                 values: ['true', 'false']
       - name: is_last_trading_day_of_quarter
         description: "{{ doc('col_is_last_trading_day_of_quarter') }}"
-        # nullable: periods with no trading days yet (future months/quarters) have no last trading day
         data_tests:
+          - not_null
           - accepted_values:
               arguments:
                 values: ['true', 'false']
