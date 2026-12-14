@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.models import Variable
 from airflow.sdk import Param 
@@ -22,6 +22,8 @@ with DAG(
 
     run_ecs_task_macro = EcsRunTaskOperator(
         task_id="run_ecs_ingestion",
+        retries=2, # API outages usually last minutes; retry the whole Fargate task later
+        retry_delay=timedelta(minutes=10),
         aws_conn_id="aws_default",
         cluster="atlas-market", 
         task_definition="atlas-market-ingestion",
