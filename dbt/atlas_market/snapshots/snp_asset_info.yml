@@ -1,10 +1,12 @@
 snapshots:
   - name: snp_asset_info
+    description: "Version history (SCD2) of the asset attributes - one row per asset and version"
     relation: ref('stg_asset_info')
     config:
       schema: snapshots
       unique_key: asset
       strategy: check
+      hard_deletes: invalidate
       check_cols:
         - asset_type
         - exchange
@@ -19,3 +21,30 @@ snapshots:
         - last_split_factor
         - last_split_date
         - business_summary
+
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+             combination_of_columns:
+              - asset
+              - dbt_valid_from
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "dbt_valid_to > dbt_valid_from"
+          config:
+            where: "dbt_valid_to is not null"
+
+    columns:
+      - name: asset
+        description: "{{ doc('col_asset') }}"
+        data_tests:
+          - not_null
+          - unique:
+              config:
+                where: "dbt_valid_to is null" # at most one current version per asset
+      - name: dbt_valid_from
+        description: "{{ doc('col_valid_from') }}"
+        data_tests:
+          - not_null
+      - name: dbt_valid_to
+        description: "Timestamp when this version stopped being current (changed or deleted from the source) - null for the current version"

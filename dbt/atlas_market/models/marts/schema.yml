@@ -1,0 +1,337 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: "Date dimension - one row per day with calendar attributes, period end flags, relative date columns and trading day flags"
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "not (is_weekend and is_trading_day)"
+          config:
+            severity: warn  # no asset trades on weekends today - revisit if crypto is added
+
+    columns: 
+      - name: date_day
+        description: "{{ doc('col_date_day') }}"
+        data_tests:
+          - not_null
+          - unique
+          - dbt_utils.sequential_values:
+              arguments:
+                interval: 1
+                datepart: day
+      - name: weekday_number
+        description: "{{ doc('col_weekday_number') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 7
+      - name: weekday_short_name
+        description: "{{ doc('col_weekday_short_name') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+      - name: weekday_long_name
+        description: "{{ doc('col_weekday_long_name') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+      - name: month_number
+        description: "{{ doc('col_month_number') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 12
+      - name: month_short_name
+        description: "{{ doc('col_month_short_name') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      - name: month_long_name
+        description: "{{ doc('col_month_long_name') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+      - name: quarter_number
+        description: "{{ doc('col_quarter_number') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 4
+      - name: year_number
+        description: "{{ doc('col_year_number') }}"
+        data_tests:
+          - not_null
+      - name: year_month
+        description: "{{ doc('col_year_month') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "= to_char(date_day, 'YYYY-MM')"
+      - name: iso_year
+        description: "{{ doc('col_iso_year') }}"
+        data_tests:
+          - not_null
+      - name: iso_week_of_year
+        description: "{{ doc('col_iso_week_of_year') }}"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 53
+      - name: is_weekend
+        description: "{{ doc('col_is_weekend') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_month_end
+        description: "{{ doc('col_is_month_end') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_quarter_end
+        description: "{{ doc('col_is_quarter_end') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_year_end
+        description: "{{ doc('col_is_year_end') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_current_month
+        description: "{{ doc('col_is_current_month') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_ytd
+        description: "{{ doc('col_is_ytd') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: days_ago
+        description: "{{ doc('col_days_ago') }}"
+        data_tests:
+          - not_null
+      - name: is_trading_day
+        description: "{{ doc('col_is_trading_day') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_last_trading_day_of_month
+        description: "{{ doc('col_is_last_trading_day_of_month') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_last_trading_day_of_quarter
+        description: "{{ doc('col_is_last_trading_day_of_quarter') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+      - name: is_last_trading_day_of_year
+        description: "{{ doc('col_is_last_trading_day_of_year') }}"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+
+  - name: dim_asset
+    description: "Details and attributes of the assets. Such as name, country, sector, currency"
+
+    columns:
+      - name: asset
+        description: "{{ doc('col_asset') }}"
+        data_tests:
+          - not_null
+          - unique
+      - name: asset_type
+        description: "{{ doc('col_asset_type') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['EQUITY', 'FUTURE', 'INDEX', 'CURRENCY']       
+      - name: exchange
+        description: "{{ doc('col_exchange') }}"
+        data_tests:
+          - not_null
+      - name: exchange_name
+        description: "{{ doc('col_exchange_name') }}"
+        data_tests:
+          - not_null
+      - name: asset_short_name
+        description: "{{ doc('col_asset_short_name') }}"
+        data_tests:
+          - not_null
+      - name: asset_long_name
+        description: "{{ doc('col_asset_long_name') }}"
+        data_tests:
+          - not_null
+      - name: country
+        description: "{{ doc('col_country') }}"
+      - name: sector
+        description: "{{ doc('col_sector') }}"
+      - name: industry
+        description: "{{ doc('col_industry') }}"
+      - name: currency
+        description: "{{ doc('col_currency') }}"
+        data_tests:
+          - not_null
+      - name: financial_currency
+        description: "{{ doc('col_financial_currency') }}"
+        data_tests:
+          - not_null:
+              config:
+                where: "asset_type = 'EQUITY'"
+      - name: last_split_factor
+        description: "{{ doc('col_last_split_factor') }}"
+      - name: last_split_date
+        description: "{{ doc('col_last_split_date') }}"
+      - name: business_summary
+        description: "{{ doc('col_business_summary') }}"
+      - name: valid_from
+        description: "{{ doc('col_valid_from') }}"
+        data_tests:
+          - not_null
+
+  - name: fct_market_daily
+    description: "Daily market fact - one row per asset and trading day, with the close in the original currency and converted to USD, BRL, EUR and GBP. Days without market data are forward filled for up to 5 trading days. Converted closes are null when there is no forex rate (before Dec 2003 for most pairs, and capped forex gaps)"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+             combination_of_columns:
+              - asset
+              - date_day
+      - dbt_utils.expression_is_true:
+          name: fct_market_daily_close_matches_own_currency
+          arguments:
+            expression: "close = case original_currency when 'USD' then close_usd when 'BRL' then close_brl when 'EUR' then close_eur when 'GBP' then close_gbp end"
+          config:
+            where: "close is not null"
+
+    columns:
+      - name: asset
+        description: "{{ doc('col_asset') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_asset')
+                field: asset
+      - name: date_day
+        description: "{{ doc('col_market_date') }}"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: original_currency
+        description: "{{ doc('col_currency') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['USD', 'EUR', 'GBP', 'BRL']
+      - name: close
+        description: "{{ doc('col_close') }}, in the original currency"
+        data_tests:
+          - not_null:
+              config:
+                where: "not is_price_filled"
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: close_usd
+        description: "Close converted to USD - null when there is no forex rate for the date"
+        data_tests:
+          - not_null:
+              config:
+                where: "close is not null and date_day >= '2008-09-01'"  # after the known forex gaps
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: close_brl
+        description: "Close converted to BRL - null when there is no forex rate for the date"
+        data_tests:
+          - not_null:
+              config:
+                where: "close is not null and date_day >= '2008-09-01'"  # after the known forex gaps
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: close_eur
+        description: "Close converted to EUR - null when there is no forex rate for the date"
+        data_tests:
+          - not_null:
+              config:
+                where: "close is not null and date_day >= '2008-09-01'"  # after the known forex gaps
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: close_gbp
+        description: "Close converted to GBP - null when there is no forex rate for the date"
+        data_tests:
+          - not_null:
+              config:
+                where: "close is not null and date_day >= '2008-09-01'"  # after the known forex gaps
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: volume
+        description: "{{ doc('col_volume') }} - 0 on filled days"
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: is_price_filled
+        description: "{{ doc('col_is_price_filled') }}"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
+      - name: loaded_at
+        description: "Timestamp when the row was written by dbt"
+        data_tests:
+          - not_null
