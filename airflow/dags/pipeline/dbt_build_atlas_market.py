@@ -22,6 +22,7 @@ with DAG(
             "/home/airflow/dbt_venv/bin/dbt deps && "
             "/home/airflow/dbt_venv/bin/dbt build --target {{ 'prod' if params.prod else 'dev' }}"
             "{{ ' --full-refresh' if params.full_refresh else '' }}"
+            "{{ ' --exclude-resource-type unit_test' if params.prod else '' }}"
         ),
         env={
             "DBT_PROFILES_DIR": "/opt/airflow/dbt_profiles",
