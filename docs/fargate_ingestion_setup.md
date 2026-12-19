@@ -9,7 +9,7 @@ Each step below has three parts:
 - **Console** — click-by-click, for learning what you're actually building
 - **CLI** — the same thing as commands, for repeating it later
 
-Account: `879381285271` · Region: `us-east-1` · ECR repo: `atlas_market_ingestion`
+Account: `<account-id>` · Region: `us-east-1` · ECR repo: `atlas_market_ingestion`
 
 > **These resources are now managed by Terraform in [`../infrastructure/aws/`](../infrastructure/aws/).**
 >
@@ -328,7 +328,7 @@ cat > ssm-read-policy.json <<'EOF'
   "Statement": [{
     "Effect": "Allow",
     "Action": "ssm:GetParameters",
-    "Resource": "arn:aws:ssm:us-east-1:879381285271:parameter/atlas-market/*"
+    "Resource": "arn:aws:ssm:us-east-1:<account-id>:parameter/atlas-market/*"
   }]
 }
 EOF
@@ -476,7 +476,7 @@ Via the wizard:
 4. **Container - 1**
    - Name: `ingestion`
    - Image URI:
-     `879381285271.dkr.ecr.us-east-1.amazonaws.com/atlas_market_ingestion:latest`
+     `<account-id>.dkr.ecr.us-east-1.amazonaws.com/atlas_market_ingestion:latest`
    - Essential container: **Yes**
    - **Port mappings: delete the default port 80 row.** Nothing connects to this
      container.
@@ -486,8 +486,8 @@ Via the wizard:
    |---|---|---|
    | `AWS_DEFAULT_REGION` | Value | `us-east-1` |
    | `PYTHONUNBUFFERED` | Value | `1` |
-   | `TWELVE_DATA_API_KEY` | ValueFrom | `arn:aws:ssm:us-east-1:879381285271:parameter/atlas-market/twelve-data-api-key` |
-   | `FRED_API_KEY` | ValueFrom | `arn:aws:ssm:us-east-1:879381285271:parameter/atlas-market/fred-api-key` |
+   | `TWELVE_DATA_API_KEY` | ValueFrom | `arn:aws:ssm:us-east-1:<account-id>:parameter/atlas-market/twelve-data-api-key` |
+   | `FRED_API_KEY` | ValueFrom | `arn:aws:ssm:us-east-1:<account-id>:parameter/atlas-market/fred-api-key` |
 
    **ValueFrom** is what turns a row into a secret reference rather than a
    literal — the console's equivalent of the `secrets` block in JSON.
@@ -512,12 +512,12 @@ cat > task-definition.json <<'EOF'
     "cpuArchitecture": "X86_64",
     "operatingSystemFamily": "LINUX"
   },
-  "executionRoleArn": "arn:aws:iam::879381285271:role/ecsTaskExecutionRole",
-  "taskRoleArn": "arn:aws:iam::879381285271:role/atlas-market-ingestion-task-role",
+  "executionRoleArn": "arn:aws:iam::<account-id>:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::<account-id>:role/atlas-market-ingestion-task-role",
   "containerDefinitions": [
     {
       "name": "ingestion",
-      "image": "879381285271.dkr.ecr.us-east-1.amazonaws.com/atlas_market_ingestion:latest",
+      "image": "<account-id>.dkr.ecr.us-east-1.amazonaws.com/atlas_market_ingestion:latest",
       "essential": true,
       "environment": [
         { "name": "AWS_DEFAULT_REGION", "value": "us-east-1" },
@@ -526,11 +526,11 @@ cat > task-definition.json <<'EOF'
       "secrets": [
         {
           "name": "TWELVE_DATA_API_KEY",
-          "valueFrom": "arn:aws:ssm:us-east-1:879381285271:parameter/atlas-market/twelve-data-api-key"
+          "valueFrom": "arn:aws:ssm:us-east-1:<account-id>:parameter/atlas-market/twelve-data-api-key"
         },
         {
           "name": "FRED_API_KEY",
-          "valueFrom": "arn:aws:ssm:us-east-1:879381285271:parameter/atlas-market/fred-api-key"
+          "valueFrom": "arn:aws:ssm:us-east-1:<account-id>:parameter/atlas-market/fred-api-key"
         }
       ],
       "logConfiguration": {

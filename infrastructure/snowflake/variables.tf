@@ -7,7 +7,6 @@ variable "project" {
 variable "aws_account_id" {
   description = "AWS account that owns the S3 bucket and the Snowflake IAM role"
   type        = string
-  default     = "879381285271"
 }
 
 variable "s3_bucket" {
@@ -28,7 +27,6 @@ variable "environments" {
 variable "admin_user" {
   description = "Existing human user that gets the ATLAS role"
   type        = string
-  default     = "LUCASSWOLFF"
 }
 
 variable "airflow_rsa_public_key" {

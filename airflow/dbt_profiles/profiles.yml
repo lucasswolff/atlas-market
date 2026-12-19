@@ -3,7 +3,7 @@ atlas_market:
   outputs:
     dev:
       type: snowflake
-      account: GEDTAPJ-YJB63392
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
       user: DBT
       private_key_path: /opt/airflow/keys/dbt_key.p8
       role: TRANSFORMER
@@ -13,7 +13,7 @@ atlas_market:
       threads: 4
     prod:
       type: snowflake
-      account: GEDTAPJ-YJB63392
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
       user: DBT
       private_key_path: /opt/airflow/keys/dbt_key.p8
       role: TRANSFORMER
