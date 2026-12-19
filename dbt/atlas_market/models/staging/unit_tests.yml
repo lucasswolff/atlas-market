@@ -1,0 +1,38 @@
+version: 2
+
+unit_tests:
+  - name: stg_market_keeps_latest_ingestion_per_asset_and_day
+    description: >
+      Asset X was loaded twice for Jan 5 (a re-ingestion corrected the close to 11).
+      Only the latest load is kept. Jan 6 has a single load and passes through. Provider is upper cased.
+    model: stg_market
+    given:
+      - input: source('raw', 'market')
+        rows:
+          - {asset: X, provider: yahoo, market_date: 2026-01-05, close: 10, ingestion_datetime: 2026-01-05 22:00:00}
+          - {asset: X, provider: yahoo, market_date: 2026-01-05, close: 11, ingestion_datetime: 2026-01-06 22:00:00}
+          - {asset: X, provider: yahoo, market_date: 2026-01-06, close: 12, ingestion_datetime: 2026-01-06 22:00:00}
+    expect:
+      rows:
+        - {asset: X, provider: YAHOO, market_date: 2026-01-05, close: 11}
+        - {asset: X, provider: YAHOO, market_date: 2026-01-06, close: 12}
+
+  - name: stg_asset_info_dedups_and_overrides_missing_currency
+    description: >
+      AAPL was loaded twice: only the latest load is kept.
+      ^STOXX50E has no currency from the provider, so it comes from the asset_currency_override seed,
+      and has no long name, so it falls back to the short name.
+    model: stg_asset_info
+    given:
+      - input: source('raw', 'asset_info')
+        rows:
+          - {symbol: AAPL, short_name: Apple Old, long_name: Apple Old Inc., currency: USD, ingestion_datetime: 2026-01-05 22:00:00}
+          - {symbol: AAPL, short_name: Apple, long_name: Apple Inc., currency: USD, ingestion_datetime: 2026-01-06 22:00:00}
+          - {symbol: ^STOXX50E, short_name: ESTX 50 PR.EUR, long_name: null, currency: null, ingestion_datetime: 2026-01-06 22:00:00}
+      - input: ref('asset_currency_override')
+        rows:
+          - {asset: ^STOXX50E, currency: EUR}
+    expect:
+      rows:
+        - {asset: AAPL, asset_short_name: Apple, asset_long_name: Apple Inc., currency: USD}
+        - {asset: ^STOXX50E, asset_short_name: ESTX 50 PR.EUR, asset_long_name: ESTX 50 PR.EUR, currency: EUR}

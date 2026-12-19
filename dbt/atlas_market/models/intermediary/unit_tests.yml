@@ -1,0 +1,290 @@
+version: 2
+
+unit_tests:
+  - name: market_filled_caps_fill_at_5_trading_days
+    description: >
+      Asset X has a real price on Jan 2, then nothing until Jan 13.
+      The 5 trading days after Jan 2 are filled with its close, the 6th (Jan 12) is null,
+      and the real price on Jan 13 ends the gap. Weekends don't count as gap days.
+    model: int_market_filled
+    overrides:
+      macros:
+        is_incremental: false  # test the full refresh path (rewrite_from = first market_date)
+    given:
+      - input: ref('int_market_cleaned')
+        rows:
+          - {asset: X, asset_type: stock, currency: USD, provider: yahoo, market_date: 2026-01-02, open: 9, low: 8, high: 11, close: 10, volume: 100, is_price_imputed: 0, ingestion_datetime: 2026-01-02 22:00:00}
+          - {asset: X, asset_type: stock, currency: USD, provider: yahoo, market_date: 2026-01-13, open: 11, low: 11, high: 13, close: 12, volume: 200, is_price_imputed: 0, ingestion_datetime: 2026-01-13 22:00:00}
+      - input: ref('int_trading_calendar')
+        rows:
+          - {date_day: 2026-01-02, is_trading_day: true}   # fri
+          - {date_day: 2026-01-03, is_trading_day: false}  # sat
+          - {date_day: 2026-01-04, is_trading_day: false}  # sun
+          - {date_day: 2026-01-05, is_trading_day: true}
+          - {date_day: 2026-01-06, is_trading_day: true}
+          - {date_day: 2026-01-07, is_trading_day: true}
+          - {date_day: 2026-01-08, is_trading_day: true}
+          - {date_day: 2026-01-09, is_trading_day: true}
+          - {date_day: 2026-01-10, is_trading_day: false}  # sat
+          - {date_day: 2026-01-11, is_trading_day: false}  # sun
+          - {date_day: 2026-01-12, is_trading_day: true}
+          - {date_day: 2026-01-13, is_trading_day: true}
+    expect:
+      rows:
+        - {asset: X, date_day: 2026-01-02, open: 9,    close: 10,   volume: 100, is_price_filled: false}  # real
+        - {asset: X, date_day: 2026-01-05, open: 10,   close: 10,   volume: 0,   is_price_filled: true}   # fill 1
+        - {asset: X, date_day: 2026-01-06, open: 10,   close: 10,   volume: 0,   is_price_filled: true}   # fill 2
+        - {asset: X, date_day: 2026-01-07, open: 10,   close: 10,   volume: 0,   is_price_filled: true}   # fill 3
+        - {asset: X, date_day: 2026-01-08, open: 10,   close: 10,   volume: 0,   is_price_filled: true}   # fill 4
+        - {asset: X, date_day: 2026-01-09, open: 10,   close: 10,   volume: 0,   is_price_filled: true}   # fill 5
+        - {asset: X, date_day: 2026-01-12, open: null, close: null, volume: 0,   is_price_filled: true}   # day 6: cap reached
+        - {asset: X, date_day: 2026-01-13, open: 11,   close: 12,   volume: 200, is_price_filled: false}  # real again
+
+  - name: market_cleaned_imputes_missing_and_non_positive_prices
+    description: >
+      Jan 5 and Jan 8 are clean. Jan 6 has no open, so it takes the previous close (10.5).
+      Jan 7 has a close of 0, so it takes the next open (12), and no low/high, so they come from
+      the lowest/highest of the filled open and close. Imputed rows are flagged with is_price_imputed = 1.
+    model: int_market_cleaned
+    given:
+      - input: ref('stg_market')
+        rows:
+          - {asset: X, provider: YAHOO, market_date: 2026-01-05, open: 10,   low: 9,    high: 11,   close: 10.5}
+          - {asset: X, provider: YAHOO, market_date: 2026-01-06, open: null, low: 10,   high: 12,   close: 11}
+          - {asset: X, provider: YAHOO, market_date: 2026-01-07, open: 11,   low: null, high: null, close: 0}
+          - {asset: X, provider: YAHOO, market_date: 2026-01-08, open: 12,   low: 11.5, high: 12.5, close: 12}
+      - input: ref('stg_asset_info')
+        rows:
+          - {asset: X, asset_type: EQUITY, currency: USD}
+      - input: ref('currency_normalization')
+        rows: []
+    expect:
+      rows:
+        - {asset: X, market_date: 2026-01-05, open: 10,   low: 9,    high: 11,   close: 10.5, is_price_imputed: 0}
+        - {asset: X, market_date: 2026-01-06, open: 10.5, low: 10,   high: 12,   close: 11,   is_price_imputed: 1}  # open from previous close
+        - {asset: X, market_date: 2026-01-07, open: 11,   low: 11,   high: 12,   close: 12,   is_price_imputed: 1}  # close from next open, low/high from open/close
+        - {asset: X, market_date: 2026-01-08, open: 12,   low: 11.5, high: 12.5, close: 12,   is_price_imputed: 0}
+
+  - name: market_cleaned_normalizes_minor_currencies
+    description: >
+      X.L is quoted in pence (GBp), so its prices are multiplied by 0.01 and its currency becomes GBP.
+      AAPL's currency (USD) has no match in currency_normalization, so it keeps its prices and currency.
+    model: int_market_cleaned
+    given:
+      - input: ref('stg_market')
+        rows:
+          - {asset: X.L,  provider: YAHOO, market_date: 2026-01-05, open: 100, low: 90,  high: 110, close: 105}
+          - {asset: AAPL, provider: YAHOO, market_date: 2026-01-05, open: 200, low: 190, high: 210, close: 205}
+      - input: ref('stg_asset_info')
+        rows:
+          - {asset: X.L,  asset_type: EQUITY, currency: GBp}
+          - {asset: AAPL, asset_type: EQUITY, currency: USD}
+      - input: ref('currency_normalization')
+        rows:
+          - {raw_currency: GBp, currency: GBP, price_multiplier: 0.01}
+    expect:
+      rows:
+        - {asset: X.L,  currency: GBP, open: 1,   low: 0.9, high: 1.1, close: 1.05}
+        - {asset: AAPL, currency: USD, open: 200, low: 190, high: 210, close: 205}
+
+  - name: market_filled_incremental_rewrites_last_7_days
+    description: >
+      Incremental run. The table already goes up to Jan 20 (ingested Jan 20) and only Jan 21 is new,
+      so rewrite_from = Jan 20 - 7 days = Jan 13 and only Jan 15, 20 and 21 are output.
+      Jan 15 has no price: it's filled from Jan 12, which is before rewrite_from but inside the 20 day lookback.
+      The calendar only lists trading days.
+    model: int_market_filled
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('int_market_cleaned')
+        rows:
+          - {asset: X, asset_type: EQUITY, currency: USD, provider: YAHOO, market_date: 2026-01-02, close: 10, is_price_imputed: 0, ingestion_datetime: 2026-01-02 22:00:00}
+          - {asset: X, asset_type: EQUITY, currency: USD, provider: YAHOO, market_date: 2026-01-08, close: 11, is_price_imputed: 0, ingestion_datetime: 2026-01-08 22:00:00}
+          - {asset: X, asset_type: EQUITY, currency: USD, provider: YAHOO, market_date: 2026-01-12, close: 12, is_price_imputed: 0, ingestion_datetime: 2026-01-12 22:00:00}
+          - {asset: X, asset_type: EQUITY, currency: USD, provider: YAHOO, market_date: 2026-01-20, close: 13, is_price_imputed: 0, ingestion_datetime: 2026-01-20 22:00:00}
+          - {asset: X, asset_type: EQUITY, currency: USD, provider: YAHOO, market_date: 2026-01-21, close: 14, is_price_imputed: 0, ingestion_datetime: 2026-01-21 22:00:00}
+      - input: ref('int_trading_calendar')
+        rows:
+          - {date_day: 2026-01-02, is_trading_day: true}
+          - {date_day: 2026-01-08, is_trading_day: true}
+          - {date_day: 2026-01-12, is_trading_day: true}
+          - {date_day: 2026-01-15, is_trading_day: true}
+          - {date_day: 2026-01-20, is_trading_day: true}
+          - {date_day: 2026-01-21, is_trading_day: true}
+      - input: this
+        rows:
+          - {asset: X, date_day: 2026-01-20, ingestion_datetime: 2026-01-20 22:00:00}
+    expect:
+      rows:
+        - {asset: X, date_day: 2026-01-15, close: 12, is_price_filled: true}  # filled from Jan 12
+        - {asset: X, date_day: 2026-01-20, close: 13, is_price_filled: false}
+        - {asset: X, date_day: 2026-01-21, close: 14, is_price_filled: false}
+
+  - name: market_filled_incremental_rewinds_on_late_data
+    description: >
+      Same as market_filled_incremental_rewrites_last_7_days, but Jan 8 was re-ingested on Jan 21 with a corrected close (11.5).
+      The earliest changed date (Jan 8) moves rewrite_from back to Jan 8 - 7 days = Jan 1,
+      so every day from the asset's first date is rewritten.
+    model: int_market_filled
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('int_market_cleaned')
+        rows:
+          - {asset: X, asset_type: EQUITY, currency: USD, provider: YAHOO, market_date: 2026-01-02, close: 10,   is_price_imputed: 0, ingestion_datetime: 2026-01-02 22:00:00}
+          - {asset: X, asset_type: EQUITY, currency: USD, provider: YAHOO, market_date: 2026-01-08, close: 11.5, is_price_imputed: 0, ingestion_datetime: 2026-01-21 22:00:00}  # late correction
+          - {asset: X, asset_type: EQUITY, currency: USD, provider: YAHOO, market_date: 2026-01-12, close: 12,   is_price_imputed: 0, ingestion_datetime: 2026-01-12 22:00:00}
+          - {asset: X, asset_type: EQUITY, currency: USD, provider: YAHOO, market_date: 2026-01-20, close: 13,   is_price_imputed: 0, ingestion_datetime: 2026-01-20 22:00:00}
+          - {asset: X, asset_type: EQUITY, currency: USD, provider: YAHOO, market_date: 2026-01-21, close: 14,   is_price_imputed: 0, ingestion_datetime: 2026-01-21 22:00:00}
+      - input: ref('int_trading_calendar')
+        rows:
+          - {date_day: 2026-01-02, is_trading_day: true}
+          - {date_day: 2026-01-08, is_trading_day: true}
+          - {date_day: 2026-01-12, is_trading_day: true}
+          - {date_day: 2026-01-15, is_trading_day: true}
+          - {date_day: 2026-01-20, is_trading_day: true}
+          - {date_day: 2026-01-21, is_trading_day: true}
+      - input: this
+        rows:
+          - {asset: X, date_day: 2026-01-20, ingestion_datetime: 2026-01-20 22:00:00}
+    expect:
+      rows:
+        - {asset: X, date_day: 2026-01-02, close: 10,   is_price_filled: false}
+        - {asset: X, date_day: 2026-01-08, close: 11.5, is_price_filled: false}  # corrected value is rewritten
+        - {asset: X, date_day: 2026-01-12, close: 12,   is_price_filled: false}
+        - {asset: X, date_day: 2026-01-15, close: 12,   is_price_filled: true}
+        - {asset: X, date_day: 2026-01-20, close: 13,   is_price_filled: false}
+        - {asset: X, date_day: 2026-01-21, close: 14,   is_price_filled: false}
+
+  - name: forex_rates_derives_inverse_cross_and_identity_rates
+    description: >
+      Only USD->EUR (0.5) and USD->BRL (4) are quoted. The model adds the inverses (EUR->USD 2, BRL->USD 0.25),
+      the cross rates through USD (EUR->BRL = 2 * 4 = 8, BRL->EUR = 0.25 * 0.5 = 0.125)
+      and an identity rate of 1 for each currency on each trading day.
+    model: int_forex_rates
+    given:
+      - input: ref('int_market_filled')
+        rows:
+          - {asset: USDEUR=X, asset_type: CURRENCY, date_day: 2026-01-05, close: 0.5, is_price_imputed: false, is_price_filled: false, provider: YAHOO}
+          - {asset: BRL=X,    asset_type: CURRENCY, date_day: 2026-01-05, close: 4,   is_price_imputed: false, is_price_filled: false, provider: YAHOO}
+      - input: ref('currency_mapping')
+        rows:
+          - {asset: USDEUR=X, currency_from: USD, currency_to: EUR}
+          - {asset: BRL=X,    currency_from: USD, currency_to: BRL}
+      - input: ref('int_trading_calendar')
+        rows:
+          - {date_day: 2026-01-05, is_trading_day: true}
+    expect:
+      rows:
+        - {rate_date: 2026-01-05, currency_from: USD, currency_to: EUR, forex_rate: 0.5}    # direct
+        - {rate_date: 2026-01-05, currency_from: USD, currency_to: BRL, forex_rate: 4}      # direct
+        - {rate_date: 2026-01-05, currency_from: EUR, currency_to: USD, forex_rate: 2}      # inverse
+        - {rate_date: 2026-01-05, currency_from: BRL, currency_to: USD, forex_rate: 0.25}   # inverse
+        - {rate_date: 2026-01-05, currency_from: EUR, currency_to: BRL, forex_rate: 8}      # cross via USD
+        - {rate_date: 2026-01-05, currency_from: BRL, currency_to: EUR, forex_rate: 0.125}  # cross via USD
+        - {rate_date: 2026-01-05, currency_from: USD, currency_to: USD, forex_rate: 1}      # identity
+        - {rate_date: 2026-01-05, currency_from: EUR, currency_to: EUR, forex_rate: 1}      # identity
+        - {rate_date: 2026-01-05, currency_from: BRL, currency_to: BRL, forex_rate: 1}      # identity
+
+  - name: forex_rates_prefers_direct_quote_over_cross_rate
+    description: >
+      Same quotes as forex_rates_derives_inverse_cross_and_identity_rates plus a direct EUR->BRL quote (10).
+      The cross rates through USD (8 and 0.125) are dropped, and the direct quote and its inverse (0.1) are used.
+    model: int_forex_rates
+    given:
+      - input: ref('int_market_filled')
+        rows:
+          - {asset: USDEUR=X, asset_type: CURRENCY, date_day: 2026-01-05, close: 0.5, is_price_imputed: false, is_price_filled: false, provider: YAHOO}
+          - {asset: BRL=X,    asset_type: CURRENCY, date_day: 2026-01-05, close: 4,   is_price_imputed: false, is_price_filled: false, provider: YAHOO}
+          - {asset: EURBRL=X, asset_type: CURRENCY, date_day: 2026-01-05, close: 10,  is_price_imputed: false, is_price_filled: false, provider: YAHOO}
+      - input: ref('currency_mapping')
+        rows:
+          - {asset: USDEUR=X, currency_from: USD, currency_to: EUR}
+          - {asset: BRL=X,    currency_from: USD, currency_to: BRL}
+          - {asset: EURBRL=X, currency_from: EUR, currency_to: BRL}
+      - input: ref('int_trading_calendar')
+        rows:
+          - {date_day: 2026-01-05, is_trading_day: true}
+    expect:
+      rows:
+        - {rate_date: 2026-01-05, currency_from: USD, currency_to: EUR, forex_rate: 0.5}
+        - {rate_date: 2026-01-05, currency_from: USD, currency_to: BRL, forex_rate: 4}
+        - {rate_date: 2026-01-05, currency_from: EUR, currency_to: BRL, forex_rate: 10}   # direct, not the cross rate 8
+        - {rate_date: 2026-01-05, currency_from: EUR, currency_to: USD, forex_rate: 2}
+        - {rate_date: 2026-01-05, currency_from: BRL, currency_to: USD, forex_rate: 0.25}
+        - {rate_date: 2026-01-05, currency_from: BRL, currency_to: EUR, forex_rate: 0.1}  # inverse of direct, not the cross rate 0.125
+        - {rate_date: 2026-01-05, currency_from: USD, currency_to: USD, forex_rate: 1}
+        - {rate_date: 2026-01-05, currency_from: EUR, currency_to: EUR, forex_rate: 1}
+        - {rate_date: 2026-01-05, currency_from: BRL, currency_to: BRL, forex_rate: 1}
+
+  - name: macro_cleaned_fills_nulls_by_series_method
+    description: >
+      EFFR uses forward fill: Jan 2 and 3 take Jan 1's value.
+      CPIAUCSL uses interpolation: Jan 11 is halfway (in days) between Jan 1 (100) and Jan 21 (110), so 105.
+      Its trailing null (Jan 31) has no next value, so it stays null.
+      SERIES_X has no fill method in the seed, so its null stays null. Only filled values are flagged as imputed.
+    model: int_macro_cleaned
+    given:
+      - input: ref('stg_macro')
+        rows:
+          - {series_id: EFFR,     series_date: 2026-01-01, series_value: 4.5}
+          - {series_id: EFFR,     series_date: 2026-01-02, series_value: null}
+          - {series_id: EFFR,     series_date: 2026-01-03, series_value: null}
+          - {series_id: EFFR,     series_date: 2026-01-04, series_value: 4.25}
+          - {series_id: CPIAUCSL, series_date: 2026-01-01, series_value: 100}
+          - {series_id: CPIAUCSL, series_date: 2026-01-11, series_value: null}
+          - {series_id: CPIAUCSL, series_date: 2026-01-21, series_value: 110}
+          - {series_id: CPIAUCSL, series_date: 2026-01-31, series_value: null}
+          - {series_id: SERIES_X, series_date: 2026-01-01, series_value: 1}
+          - {series_id: SERIES_X, series_date: 2026-01-02, series_value: null}
+      - input: ref('index_fill_null_method')
+        rows:
+          - {series_id: EFFR,     fill_method: forward}
+          - {series_id: CPIAUCSL, fill_method: interpolate}
+    expect:
+      rows:
+        - {series_id: EFFR,     series_date: 2026-01-01, series_value: 4.5,  is_series_value_imputed: 0}
+        - {series_id: EFFR,     series_date: 2026-01-02, series_value: 4.5,  is_series_value_imputed: 1}
+        - {series_id: EFFR,     series_date: 2026-01-03, series_value: 4.5,  is_series_value_imputed: 1}
+        - {series_id: EFFR,     series_date: 2026-01-04, series_value: 4.25, is_series_value_imputed: 0}
+        - {series_id: CPIAUCSL, series_date: 2026-01-01, series_value: 100,  is_series_value_imputed: 0}
+        - {series_id: CPIAUCSL, series_date: 2026-01-11, series_value: 105,  is_series_value_imputed: 1}
+        - {series_id: CPIAUCSL, series_date: 2026-01-21, series_value: 110,  is_series_value_imputed: 0}
+        - {series_id: CPIAUCSL, series_date: 2026-01-31, series_value: null, is_series_value_imputed: 0}  # no next value to interpolate to
+        - {series_id: SERIES_X, series_date: 2026-01-01, series_value: 1,    is_series_value_imputed: 0}
+        - {series_id: SERIES_X, series_date: 2026-01-02, series_value: null, is_series_value_imputed: 0}  # no fill method
+
+  - name: inflation_index_compounds_rates_and_rebases_to_base_date
+    description: >
+      433 (IPCA) is a monthly % change: it's compounded into a price level (1, then +100% = 2, then -50% = 1).
+      CPIAUCSL is already an index level, so it passes through. Both are rebased so the base date
+      (fixed to 2026-01-01 here) is 100. EFFR isn't an inflation series and is excluded.
+    model: int_inflation_index
+    overrides:
+      vars:
+        price_index_base_date: '2026-01-01'
+    given:
+      - input: ref('int_macro_cleaned')
+        rows:
+          - {series_id: '433',    series_type: PERCENTAGE, series_date: 2026-01-01, series_value: 0}
+          - {series_id: '433',    series_type: PERCENTAGE, series_date: 2026-02-01, series_value: 100}
+          - {series_id: '433',    series_type: PERCENTAGE, series_date: 2026-03-01, series_value: -50}
+          - {series_id: CPIAUCSL, series_type: INDEX,      series_date: 2025-12-01, series_value: 250}
+          - {series_id: CPIAUCSL, series_type: INDEX,      series_date: 2026-01-01, series_value: 200}
+          - {series_id: CPIAUCSL, series_type: INDEX,      series_date: 2026-02-01, series_value: 300}
+          - {series_id: EFFR,     series_type: PERCENTAGE, series_date: 2026-01-01, series_value: 4.5}
+      - input: ref('inflation_index_mapping')
+        rows:
+          - {series_id: '433',    currency: BRL, index_name: IPCA}
+          - {series_id: CPIAUCSL, currency: USD, index_name: CPI}
+    expect:
+      rows:
+        - {series_id: '433',    currency: BRL, index_date: 2026-01-01, price_level: 1,   price_index: 100}
+        - {series_id: '433',    currency: BRL, index_date: 2026-02-01, price_level: 2,   price_index: 200}
+        - {series_id: '433',    currency: BRL, index_date: 2026-03-01, price_level: 1,   price_index: 100}
+        - {series_id: CPIAUCSL, currency: USD, index_date: 2025-12-01, price_level: 250, price_index: 125}
+        - {series_id: CPIAUCSL, currency: USD, index_date: 2026-01-01, price_level: 200, price_index: 100}
+        - {series_id: CPIAUCSL, currency: USD, index_date: 2026-02-01, price_level: 300, price_index: 150}

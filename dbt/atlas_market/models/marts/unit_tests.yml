@@ -1,0 +1,54 @@
+version: 2
+
+unit_tests:
+  - name: dim_date_last_trading_day_flags_skip_non_trading_days
+    description: >
+      2017 ends on a weekend (Sat 30, Sun 31), so the last trading day of the month, quarter and year
+      is Fri Dec 29, not the calendar year end. Non-trading days never get the flags.
+      In 2018, Jan 1 is a holiday, so the flags restart and land on Jan 2 (the only 2018 trading day given).
+      dbt_date.today is fixed so days_ago doesn't change with the run date.
+    model: dim_date
+    overrides:
+      macros:
+        dbt_date.today: "'2026-12-19'::date"
+    given:
+      - input: ref('int_trading_calendar')
+        rows:
+          - {date_day: 2017-12-29, is_trading_day: true}   # fri
+          - {date_day: 2017-12-30, is_trading_day: false}  # sat
+          - {date_day: 2017-12-31, is_trading_day: false}  # sun
+          - {date_day: 2018-01-01, is_trading_day: false}  # holiday
+          - {date_day: 2018-01-02, is_trading_day: true}
+    expect:
+      rows:
+        - {date_day: 2017-12-29, days_ago: 3277, is_trading_day: true,  is_year_end: false, is_last_trading_day_of_month: true,  is_last_trading_day_of_quarter: true,  is_last_trading_day_of_year: true}
+        - {date_day: 2017-12-30, days_ago: 3276, is_trading_day: false, is_year_end: false, is_last_trading_day_of_month: false, is_last_trading_day_of_quarter: false, is_last_trading_day_of_year: false}
+        - {date_day: 2017-12-31, days_ago: 3275, is_trading_day: false, is_year_end: true,  is_last_trading_day_of_month: false, is_last_trading_day_of_quarter: false, is_last_trading_day_of_year: false}
+        - {date_day: 2018-01-01, days_ago: 3274, is_trading_day: false, is_year_end: false, is_last_trading_day_of_month: false, is_last_trading_day_of_quarter: false, is_last_trading_day_of_year: false}
+        - {date_day: 2018-01-02, days_ago: 3273, is_trading_day: true,  is_year_end: false, is_last_trading_day_of_month: true,  is_last_trading_day_of_quarter: true,  is_last_trading_day_of_year: true}
+
+  - name: fct_market_daily_converts_close_to_each_currency
+    description: >
+      PETR4.SA closes at 40 BRL and every BRL rate exists, so it gets a close in each currency
+      (close_brl = close through the identity rate). AAPL closes at 100 USD but has no USD->EUR or USD->GBP rate
+      that day, so those closes are null. BRL=X is a currency asset and is excluded.
+      loaded_at is the run timestamp, so it isn't checked.
+    model: fct_market_daily
+    given:
+      - input: ref('int_market_filled')
+        rows:
+          - {asset: PETR4.SA, asset_type: EQUITY,   currency: BRL, date_day: 2026-01-05, close: 40,  volume: 1000, is_price_filled: false}
+          - {asset: AAPL,     asset_type: EQUITY,   currency: USD, date_day: 2026-01-05, close: 100, volume: 500,  is_price_filled: true}
+          - {asset: BRL=X,    asset_type: CURRENCY, currency: BRL, date_day: 2026-01-05, close: 4,   volume: 0,    is_price_filled: false}
+      - input: ref('int_forex_rates')
+        rows:
+          - {rate_date: 2026-01-05, currency_from: BRL, currency_to: BRL, forex_rate: 1}
+          - {rate_date: 2026-01-05, currency_from: BRL, currency_to: USD, forex_rate: 0.25}
+          - {rate_date: 2026-01-05, currency_from: BRL, currency_to: EUR, forex_rate: 0.125}
+          - {rate_date: 2026-01-05, currency_from: BRL, currency_to: GBP, forex_rate: 0.1}
+          - {rate_date: 2026-01-05, currency_from: USD, currency_to: USD, forex_rate: 1}
+          - {rate_date: 2026-01-05, currency_from: USD, currency_to: BRL, forex_rate: 4}
+    expect:
+      rows:
+        - {asset: PETR4.SA, date_day: 2026-01-05, original_currency: BRL, close: 40,  close_usd: 10,  close_brl: 40,  close_eur: 5,    close_gbp: 4,    volume: 1000, is_price_filled: false}
+        - {asset: AAPL,     date_day: 2026-01-05, original_currency: USD, close: 100, close_usd: 100, close_brl: 400, close_eur: null, close_gbp: null, volume: 500,  is_price_filled: true}
