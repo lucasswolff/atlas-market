@@ -48,7 +48,46 @@ unit_tests:
           - {rate_date: 2026-01-05, currency_from: BRL, currency_to: GBP, forex_rate: 0.1}
           - {rate_date: 2026-01-05, currency_from: USD, currency_to: USD, forex_rate: 1}
           - {rate_date: 2026-01-05, currency_from: USD, currency_to: BRL, forex_rate: 4}
+      - input: ref('int_inflation_index')
+        rows: []
     expect:
       rows:
         - {asset: PETR4.SA, date_day: 2026-01-05, original_currency: BRL, close: 40,  close_usd: 10,  close_brl: 40,  close_eur: 5,    close_gbp: 4,    volume: 1000, is_price_filled: false}
         - {asset: AAPL,     date_day: 2026-01-05, original_currency: USD, close: 100, close_usd: 100, close_brl: 400, close_eur: null, close_gbp: null, volume: 500,  is_price_filled: true}
+
+  - name: fct_market_daily_adjusts_close_for_inflation
+    description: >
+      The latest index month is Feb 2026. BRL level doubles from Jan to Feb (factor 2) and USD goes 4 -> 5 (factor 1.25).
+      A Jan close is multiplied by the factor of its currency; a Feb close is unchanged; a Mar close (no index yet)
+      is also unchanged. SAP.DE is in EUR, which has no index, so close_real is null, but its BRL and USD
+      converted closes are still adjusted by IPCA and CPI.
+    model: fct_market_daily
+    given:
+      - input: ref('int_market_filled')
+        rows:
+          - {asset: PETR4.SA, asset_type: EQUITY, currency: BRL, date_day: 2026-01-15, close: 20, volume: 100, is_price_filled: false}
+          - {asset: PETR4.SA, asset_type: EQUITY, currency: BRL, date_day: 2026-02-10, close: 30, volume: 100, is_price_filled: false}
+          - {asset: PETR4.SA, asset_type: EQUITY, currency: BRL, date_day: 2026-03-02, close: 50, volume: 100, is_price_filled: false}
+          - {asset: SAP.DE,   asset_type: EQUITY, currency: EUR, date_day: 2026-01-15, close: 10, volume: 100, is_price_filled: false}
+      - input: ref('int_forex_rates')
+        rows:
+          - {rate_date: 2026-01-15, currency_from: BRL, currency_to: BRL, forex_rate: 1}
+          - {rate_date: 2026-01-15, currency_from: BRL, currency_to: USD, forex_rate: 0.25}
+          - {rate_date: 2026-02-10, currency_from: BRL, currency_to: BRL, forex_rate: 1}
+          - {rate_date: 2026-02-10, currency_from: BRL, currency_to: USD, forex_rate: 0.25}
+          - {rate_date: 2026-03-02, currency_from: BRL, currency_to: BRL, forex_rate: 1}
+          - {rate_date: 2026-03-02, currency_from: BRL, currency_to: USD, forex_rate: 0.25}
+          - {rate_date: 2026-01-15, currency_from: EUR, currency_to: BRL, forex_rate: 8}
+          - {rate_date: 2026-01-15, currency_from: EUR, currency_to: USD, forex_rate: 2}
+      - input: ref('int_inflation_index')
+        rows:
+          - {currency: BRL, index_date: 2026-01-01, price_level: 1}
+          - {currency: BRL, index_date: 2026-02-01, price_level: 2}
+          - {currency: USD, index_date: 2026-01-01, price_level: 4}
+          - {currency: USD, index_date: 2026-02-01, price_level: 5}
+    expect:
+      rows:
+        - {asset: PETR4.SA, date_day: 2026-01-15, close: 20, close_real: 40,   close_brl: 20, close_brl_real: 40,  close_usd: 5,    close_usd_real: 6.25}
+        - {asset: PETR4.SA, date_day: 2026-02-10, close: 30, close_real: 30,   close_brl: 30, close_brl_real: 30,  close_usd: 7.5,  close_usd_real: 7.5}
+        - {asset: PETR4.SA, date_day: 2026-03-02, close: 50, close_real: 50,   close_brl: 50, close_brl_real: 50,  close_usd: 12.5, close_usd_real: 12.5}
+        - {asset: SAP.DE,   date_day: 2026-01-15, close: 10, close_real: null, close_brl: 80, close_brl_real: 160, close_usd: 20,   close_usd_real: 25}

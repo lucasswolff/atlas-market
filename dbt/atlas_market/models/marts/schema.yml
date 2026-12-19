@@ -317,6 +317,32 @@ models:
               arguments:
                 min_value: 0
                 inclusive: false
+      - name: close_real
+        description: >
+          Close in the original currency, adjusted for inflation to money of the latest month with an inflation index
+          (IPCA for BRL, CPI for USD) - close × latest price level / price level of the close's month.
+          Closes after the latest index month are left as they are. Null for EUR and GBP assets (no index) and
+          before the index history starts. The monthly level includes the whole month's inflation, so a mid-month close
+          is adjusted as if it were the month end
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: close_usd_real
+        description: "close_usd adjusted for US inflation (CPI) to money of the latest CPI month - same rules as close_real"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: close_brl_real
+        description: "close_brl adjusted for Brazilian inflation (IPCA) to money of the latest IPCA month - same rules as close_real"
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
       - name: volume
         description: "{{ doc('col_volume') }} - 0 on filled days"
         data_tests:
